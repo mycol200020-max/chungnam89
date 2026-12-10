@@ -1,0 +1,10 @@
+{
+  "name": "전관방송 · 주요회의 통합상황판",
+  "short_name": "통합상황판",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0f172a",
+  "icons": []
+}
