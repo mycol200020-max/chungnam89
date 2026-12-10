@@ -698,7 +698,7 @@
 
     function isIptvRow(b) {
       const text = `${b.title || ''} ${b.note || ''} ${b.dept || ''}`;
-      return /IPTV\s*\d+/i.test(text);
+      return /IPTV\s*-?\s*\d+/i.test(text) || /IP\s*티비\s*-?\s*\d+/i.test(text);
     }
 
     function matchesQuery(obj) {
