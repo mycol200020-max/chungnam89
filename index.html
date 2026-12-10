@@ -264,6 +264,41 @@
       flex-wrap: wrap;
       margin-top: 6px;
     }
+    .camera-box {
+      display: none;
+      margin-top: 10px;
+      padding: 10px;
+      background: #0f172a;
+      border-radius: 10px;
+      color: #fff;
+    }
+    .camera-box.open { display: block; }
+    #cameraVideo {
+      width: 100%;
+      max-height: 360px;
+      border-radius: 8px;
+      background: #000;
+      object-fit: contain;
+    }
+    .camera-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .capture-preview-wrap {
+      display: none;
+      margin-top: 8px;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .capture-preview-wrap.open { display: flex; }
+    #capturePreviewImg {
+      max-height: 84px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
     .url-box {
       background: #fff;
       border: 1px solid var(--line);
@@ -317,10 +352,26 @@
       <strong>일정표 사진 자동 인식 (Gemini Vision)</strong>
       <div class="vision-row">
         <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="min-width:210px;" />
+        <button id="openCameraBtn" type="button" class="small">실시간 촬영(미저장)</button>
         <input id="scheduleImgInput" type="file" accept="image/*" />
         <button id="parseImgBtn" type="button" class="small primary">사진으로 채우기</button>
         <span id="visionStatus" style="color:var(--muted);"></span>
       </div>
+
+      <div id="cameraBox" class="camera-box">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <div class="camera-actions">
+          <button id="snapCameraBtn" type="button" class="small success">이 화면 캡처</button>
+          <button id="closeCameraBtn" type="button" class="small danger">카메라 닫기</button>
+        </div>
+      </div>
+
+      <div id="capturePreviewWrap" class="capture-preview-wrap">
+        <img id="capturePreviewImg" alt="실시간 캡처 미리보기" />
+        <span id="captureMetaText" style="color:var(--muted);"></span>
+        <button id="clearCaptureBtn" type="button" class="small danger">캡처 지우기</button>
+      </div>
+      <canvas id="workCanvas" style="display:none;"></canvas>
     </div>
 
     <div class="tabs">
@@ -404,7 +455,9 @@
       pin: '',
       activeTab: 'meetings',
       query: '',
-      data: { broadcasts: [], meetings: [] }
+      data: { broadcasts: [], meetings: [] },
+      liveCapture: null,
+      cameraStream: null
     };
 
     function getWebAppUrl() {
@@ -635,10 +688,105 @@
       }
     }
 
-    function fileToBase64(file) {
+    function stopCameraStream() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(t => t.stop());
+        state.cameraStream = null;
+      }
+      const video = document.getElementById('cameraVideo');
+      if (video) video.srcObject = null;
+      document.getElementById('cameraBox')?.classList.remove('open');
+    }
+
+    async function openCamera() {
+      const vStatus = document.getElementById('visionStatus');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (vStatus) vStatus.textContent = '이 브라우저는 실시간 카메라를 지원하지 않습니다. (HTTPS 확인)';
+        return;
+      }
+      try {
+        stopCameraStream();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        state.cameraStream = stream;
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = stream;
+        document.getElementById('cameraBox')?.classList.add('open');
+        if (vStatus) vStatus.textContent = '카메라 연결됨 — [이 화면 캡처]를 누르세요 (파일 미저장)';
+      } catch (err) {
+        if (vStatus) vStatus.textContent = `카메라 열기 실패: ${err.message}`;
+      }
+    }
+
+    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = 1600, quality = 0.82) {
+      const canvas = document.getElementById('workCanvas');
+      const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+      const w = Math.max(1, Math.round(srcW * scale));
+      const h = Math.max(1, Math.round(srcH * scale));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceEl, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      return {
+        mimeType: 'image/jpeg',
+        base64: dataUrl.split(',')[1],
+        dataUrl,
+        width: w,
+        height: h
+      };
+    }
+
+    function setLiveCapturePreview(payload) {
+      state.liveCapture = payload;
+      const wrap = document.getElementById('capturePreviewWrap');
+      const img = document.getElementById('capturePreviewImg');
+      const meta = document.getElementById('captureMetaText');
+      if (img) img.src = payload.dataUrl;
+      if (meta) meta.textContent = `메모리 캡처 완료 (${payload.width}x${payload.height}, 파일 저장 안 됨)`;
+      if (wrap) wrap.classList.add('open');
+    }
+
+    function clearLiveCapture() {
+      state.liveCapture = null;
+      const wrap = document.getElementById('capturePreviewWrap');
+      const img = document.getElementById('capturePreviewImg');
+      const meta = document.getElementById('captureMetaText');
+      if (img) img.src = '';
+      if (meta) meta.textContent = '';
+      if (wrap) wrap.classList.remove('open');
+    }
+
+    function snapFromCamera() {
+      const video = document.getElementById('cameraVideo');
+      const vStatus = document.getElementById('visionStatus');
+      if (!video || !video.videoWidth || !video.videoHeight) {
+        if (vStatus) vStatus.textContent = '아직 영상 프레임이 준비되지 않았습니다.';
+        return;
+      }
+      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 1600, 0.82);
+      setLiveCapturePreview(captured);
+      stopCameraStream();
+      if (vStatus) vStatus.textContent = '캡처 완료 — [사진으로 채우기]를 누르세요.';
+    }
+
+    function fileToCompressedJpeg(file, maxWidth = 1600, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            resolve(drawSourceToCompressedJpeg(img, img.naturalWidth || img.width, img.naturalHeight || img.height, maxWidth, quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
@@ -654,8 +802,8 @@
         vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
         return;
       }
-      if (!file) {
-        vStatus.textContent = '일정표 사진을 선택하세요.';
+      if (!state.liveCapture && !file) {
+        vStatus.textContent = '실시간 촬영을 하거나 일정표 사진을 선택하세요.';
         return;
       }
 
@@ -663,7 +811,10 @@
       vStatus.textContent = '사진 분석 중...';
 
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-      const base64Data = await fileToBase64(file);
+      let imagePayload = state.liveCapture;
+      if (!imagePayload && file) {
+        imagePayload = await fileToCompressedJpeg(file, 1600, 0.82);
+      }
 
       const prompt = `
 이미지는 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표입니다.
@@ -704,7 +855,7 @@
               contents: [{
                 parts: [
                   { text: prompt },
-                  { inline_data: { mime_type: file.type || 'image/jpeg', data: base64Data } }
+                  { inline_data: { mime_type: imagePayload.mimeType || 'image/jpeg', data: imagePayload.base64 } }
                 ]
               }]
             })
@@ -744,6 +895,8 @@
           equip: m.equip || ''
         }));
 
+        clearLiveCapture();
+        if (fileInput) fileInput.value = '';
         renderAll();
         vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
       } catch (err) {
@@ -757,6 +910,7 @@
       if (state.isEditing) {
         state.isEditing = false;
         state.pin = '';
+        stopCameraStream();
         document.body.classList.remove('editing');
         if (editBtn) editBtn.textContent = '수정 모드';
         renderAll();
@@ -783,6 +937,8 @@
       if (editBtn) editBtn.textContent = '수정 취소';
       renderAll();
     }
+
+    window.addEventListener('beforeunload', stopCameraStream);
 
     document.addEventListener('DOMContentLoaded', () => {
       const today = todayLocalStr();
@@ -868,6 +1024,11 @@
       });
 
       document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
+      document.getElementById('openCameraBtn')?.addEventListener('click', openCamera);
+      document.getElementById('snapCameraBtn')?.addEventListener('click', snapFromCamera);
+      document.getElementById('closeCameraBtn')?.addEventListener('click', stopCameraStream);
+      document.getElementById('clearCaptureBtn')?.addEventListener('click', clearLiveCapture);
+      document.getElementById('scheduleImgInput')?.addEventListener('change', clearLiveCapture);
       document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
 
       renderAll();
