@@ -17,7 +17,7 @@
       --danger: #b91c1c;
       --ok: #15803d;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
@@ -151,7 +151,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 720px;
+      min-width: 920px;
       font-size: 13px;
     }
     th, td {
@@ -159,11 +159,34 @@
       padding: 6px 7px;
       text-align: left;
       vertical-align: middle;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     th {
       background: #f1f5f9;
       font-weight: 700;
       white-space: nowrap;
+    }
+    .col-narrow {
+      width: 48px;
+      text-align: center;
+    }
+    .col-date {
+      width: 88px;
+      white-space: nowrap;
+    }
+    .col-title {
+      min-width: 220px;
+      width: 24%;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .col-dept {
+      min-width: 92px;
+    }
+    .col-bcast-title {
+      min-width: 240px;
+      line-height: 1.4;
     }
     tr.vip-row td {
       background: var(--vip-bg);
@@ -182,10 +205,13 @@
     }
     td input {
       width: 100%;
-      min-width: 72px;
+      min-width: 64px;
       padding: 5px 6px;
       font-size: 12px;
       border-radius: 6px;
+    }
+    td.col-title input, td.col-bcast-title input {
+      min-width: 200px;
     }
     .edit-only { display: none; }
     body.editing .edit-only { display: inline-flex; }
@@ -256,16 +282,16 @@
         <table>
           <thead>
             <tr>
-              <th>날짜</th>
-              <th>연번</th>
+              <th class="col-date">날짜</th>
+              <th class="col-narrow">연번</th>
               <th>회의장소</th>
               <th>회의시간</th>
               <th>시작시각</th>
               <th>점심시간</th>
-              <th>유지보수업체</th>
-              <th>점검자</th>
-              <th>회의제목</th>
-              <th>주관부서</th>
+              <th class="col-narrow">유지보수업체</th>
+              <th class="col-narrow">점검자</th>
+              <th class="col-title">회의제목</th>
+              <th class="col-dept">주관부서</th>
               <th>취급자</th>
               <th>행정전화</th>
               <th>참석인원</th>
@@ -287,11 +313,11 @@
         <table>
           <thead>
             <tr>
-              <th>날짜</th>
-              <th>순번</th>
+              <th class="col-date">날짜</th>
+              <th class="col-narrow">순번</th>
               <th>방송시각</th>
-              <th>요청부서</th>
-              <th>방송내용</th>
+              <th class="col-dept">요청부서</th>
+              <th class="col-bcast-title">방송내용</th>
               <th>비고</th>
               <th class="edit-only-cell">삭제</th>
             </tr>
@@ -410,16 +436,16 @@
         if (!state.isEditing) {
           return `
             <tr class="${vip ? 'vip-row' : ''}">
-              <td>${escapeHtml(m.date || state.date)}</td>
-              <td>${escapeHtml(m.seq || idx + 1)}</td>
+              <td class="col-date">${escapeHtml(m.date || state.date)}</td>
+              <td class="col-narrow">${escapeHtml(m.seq || idx + 1)}</td>
               <td>${escapeHtml(m.room)}</td>
               <td>${escapeHtml(m.duration)}</td>
               <td>${escapeHtml(m.time)}</td>
               <td>${escapeHtml(m.lunch)}</td>
-              <td>${escapeHtml(m.vendor)}</td>
-              <td>${escapeHtml(m.inspector)}</td>
-              <td>${escapeHtml(m.title)}</td>
-              <td>${escapeHtml(m.dept)}</td>
+              <td class="col-narrow">${escapeHtml(m.vendor)}</td>
+              <td class="col-narrow">${escapeHtml(m.inspector)}</td>
+              <td class="col-title">${escapeHtml(m.title)}</td>
+              <td class="col-dept">${escapeHtml(m.dept)}</td>
               <td>${escapeHtml(m.handler)}</td>
               <td>${escapeHtml(m.phone)}</td>
               <td>${escapeHtml(m.attendees)}${vipTag}</td>
@@ -429,16 +455,16 @@
         }
         return `
           <tr class="${vip ? 'vip-row' : ''}">
-            <td><input value="${escapeHtml(m.date || state.date)}" onchange="updateMeeting(${idx}, 'date', this.value)" /></td>
-            <td><input value="${escapeHtml(m.seq || idx + 1)}" onchange="updateMeeting(${idx}, 'seq', this.value)" /></td>
+            <td class="col-date"><input value="${escapeHtml(m.date || state.date)}" onchange="updateMeeting(${idx}, 'date', this.value)" /></td>
+            <td class="col-narrow"><input value="${escapeHtml(m.seq || idx + 1)}" onchange="updateMeeting(${idx}, 'seq', this.value)" /></td>
             <td><input value="${escapeHtml(m.room)}" onchange="updateMeeting(${idx}, 'room', this.value)" /></td>
             <td><input value="${escapeHtml(m.duration)}" onchange="updateMeeting(${idx}, 'duration', this.value)" /></td>
             <td><input value="${escapeHtml(m.time)}" placeholder="HH:MM" onchange="updateMeeting(${idx}, 'time', this.value)" /></td>
             <td><input value="${escapeHtml(m.lunch)}" onchange="updateMeeting(${idx}, 'lunch', this.value)" /></td>
-            <td><input value="${escapeHtml(m.vendor)}" onchange="updateMeeting(${idx}, 'vendor', this.value)" /></td>
-            <td><input value="${escapeHtml(m.inspector)}" onchange="updateMeeting(${idx}, 'inspector', this.value)" /></td>
-            <td><input value="${escapeHtml(m.title)}" onchange="updateMeeting(${idx}, 'title', this.value)" /></td>
-            <td><input value="${escapeHtml(m.dept)}" onchange="updateMeeting(${idx}, 'dept', this.value)" /></td>
+            <td class="col-narrow"><input value="${escapeHtml(m.vendor)}" onchange="updateMeeting(${idx}, 'vendor', this.value)" /></td>
+            <td class="col-narrow"><input value="${escapeHtml(m.inspector)}" onchange="updateMeeting(${idx}, 'inspector', this.value)" /></td>
+            <td class="col-title"><input value="${escapeHtml(m.title)}" onchange="updateMeeting(${idx}, 'title', this.value)" /></td>
+            <td class="col-dept"><input value="${escapeHtml(m.dept)}" onchange="updateMeeting(${idx}, 'dept', this.value)" /></td>
             <td><input value="${escapeHtml(m.handler)}" onchange="updateMeeting(${idx}, 'handler', this.value)" /></td>
             <td><input value="${escapeHtml(m.phone)}" onchange="updateMeeting(${idx}, 'phone', this.value)" /></td>
             <td><input value="${escapeHtml(m.attendees)}" oninput="updateMeeting(${idx}, 'attendees', this.value, true)" /></td>
@@ -460,22 +486,22 @@
         if (!state.isEditing) {
           return `
             <tr>
-              <td>${escapeHtml(b.date || state.date)}</td>
-              <td>${escapeHtml(b.seq || idx + 1)}</td>
+              <td class="col-date">${escapeHtml(b.date || state.date)}</td>
+              <td class="col-narrow">${escapeHtml(b.seq || idx + 1)}</td>
               <td>${escapeHtml(b.time)}</td>
-              <td>${escapeHtml(b.dept)}</td>
-              <td>${escapeHtml(b.title)}</td>
+              <td class="col-dept">${escapeHtml(b.dept)}</td>
+              <td class="col-bcast-title">${escapeHtml(b.title)}</td>
               <td>${escapeHtml(b.note)}</td>
             </tr>
           `;
         }
         return `
           <tr>
-            <td><input value="${escapeHtml(b.date || state.date)}" onchange="updateBroadcast(${idx}, 'date', this.value)" /></td>
-            <td><input value="${escapeHtml(b.seq || idx + 1)}" onchange="updateBroadcast(${idx}, 'seq', this.value)" /></td>
+            <td class="col-date"><input value="${escapeHtml(b.date || state.date)}" onchange="updateBroadcast(${idx}, 'date', this.value)" /></td>
+            <td class="col-narrow"><input value="${escapeHtml(b.seq || idx + 1)}" onchange="updateBroadcast(${idx}, 'seq', this.value)" /></td>
             <td><input value="${escapeHtml(b.time)}" placeholder="HH:MM" onchange="updateBroadcast(${idx}, 'time', this.value)" /></td>
-            <td><input value="${escapeHtml(b.dept)}" onchange="updateBroadcast(${idx}, 'dept', this.value)" /></td>
-            <td><input value="${escapeHtml(b.title)}" onchange="updateBroadcast(${idx}, 'title', this.value)" /></td>
+            <td class="col-dept"><input value="${escapeHtml(b.dept)}" onchange="updateBroadcast(${idx}, 'dept', this.value)" /></td>
+            <td class="col-bcast-title"><input value="${escapeHtml(b.title)}" onchange="updateBroadcast(${idx}, 'title', this.value)" /></td>
             <td><input value="${escapeHtml(b.note)}" onchange="updateBroadcast(${idx}, 'note', this.value)" /></td>
             <td class="edit-only-cell"><button class="small danger" onclick="deleteBroadcast(${idx})">삭제</button></td>
           </tr>
