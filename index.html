@@ -14,6 +14,8 @@
       --primary: #1d4ed8;
       --vip-bg: #fff8cc;
       --vip-border: #eab308;
+      --iptv-bg: #dcfce7;
+      --iptv-border: #22c55e;
       --danger: #b91c1c;
       --ok: #15803d;
     }
@@ -197,6 +199,21 @@
       display: inline-block;
       background: #facc15;
       color: #1e293b;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.iptv-row td {
+      background: var(--iptv-bg);
+      border-top-color: var(--iptv-border);
+      border-bottom-color: var(--iptv-border);
+    }
+    .iptv-badge {
+      display: inline-block;
+      background: #16a34a;
+      color: #ffffff;
       font-size: 11px;
       font-weight: 700;
       padding: 1px 6px;
@@ -502,6 +519,11 @@
       return text.includes('지사') || text.includes('부지사') || text.includes('VIP');
     }
 
+    function isIptvRow(b) {
+      const text = `${b.title || ''} ${b.note || ''} ${b.dept || ''}`;
+      return /IPTV\s*\d+/i.test(text);
+    }
+
     function matchesQuery(obj) {
       if (!state.query) return true;
       const q = state.query.toLowerCase();
@@ -585,13 +607,17 @@
       state.data.broadcasts.forEach((b, idx) => {
         if (!state.isEditing && !matchesQuery(b)) return;
         const tr = document.createElement('tr');
+        const iptv = isIptvRow(b);
+        if (iptv) tr.className = 'iptv-row';
+
         if (!state.isEditing) {
+          const iptvBadge = iptv ? '<span class="iptv-badge">IPTV 송출</span>' : '';
           tr.innerHTML = `
             <td class="col-date">${b.date || state.date}</td>
             <td class="col-narrow">${b.seq || (idx + 1)}</td>
             <td>${b.time || ''}</td>
             <td class="col-dept">${b.dept || ''}</td>
-            <td class="col-bcast-title">${b.title || ''}</td>
+            <td class="col-bcast-title">${b.title || ''}${iptvBadge}</td>
             <td>${b.note || ''}</td>
           `;
         } else {
@@ -602,7 +628,12 @@
             if (f === 'title') td.className = 'col-bcast-title';
             const inp = document.createElement('input');
             inp.value = f === 'date' ? (b.date || state.date) : (b[f] || '');
-            inp.addEventListener('input', e => { state.data.broadcasts[idx][f] = e.target.value; });
+            inp.addEventListener('input', e => {
+              state.data.broadcasts[idx][f] = e.target.value;
+              if (f === 'title' || f === 'note' || f === 'dept') {
+                tr.classList.toggle('iptv-row', isIptvRow(state.data.broadcasts[idx]));
+              }
+            });
             td.appendChild(inp);
             tr.appendChild(td);
           });
@@ -966,126 +997,4 @@
       const pinInput = document.getElementById('pinInput');
       const editBtn = document.getElementById('editModeBtn');
       const pinVal = (pinInput ? pinInput.value : '').trim();
-      if (!pinVal) return;
-      state.pin = pinVal;
-      state.isEditing = true;
-      if (pinModal) pinModal.classList.remove('open');
-      document.body.classList.add('editing');
-      if (editBtn) editBtn.textContent = '관리자 모드 해제';
-      renderAll();
-    }
-
-    window.addEventListener('beforeunload', stopCameraStream);
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const today = todayLocalStr();
-      const dateInput = document.getElementById('dateInput');
-      const keyInput = document.getElementById('geminiKeyInput');
-      const urlInput = document.getElementById('webAppUrlInput');
-
-      if (dateInput) dateInput.value = today;
-      if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
-      if (urlInput) urlInput.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
-
-      document.getElementById('saveUrlBtn')?.addEventListener('click', () => {
-        const val = (urlInput ? urlInput.value : '').trim();
-        if (!val) {
-          setStatus('저장할 URL을 입력하세요.', 'err');
-          return;
-        }
-        localStorage.setItem(STORAGE_KEY_URL, val);
-        setStatus('웹앱 URL이 브라우저에 저장되었습니다.', 'ok');
-        loadSchedule();
-      });
-
-      document.getElementById('resetUrlBtn')?.addEventListener('click', () => {
-        localStorage.removeItem(STORAGE_KEY_URL);
-        if (urlInput) urlInput.value = DEFAULT_WEB_APP_URL;
-        setStatus('기본 웹앱 URL로 복원되었습니다.', 'ok');
-        loadSchedule();
-      });
-
-      document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
-      dateInput?.addEventListener('change', loadSchedule);
-      document.getElementById('searchInput')?.addEventListener('input', e => {
-        state.query = e.target.value.trim();
-        renderAll();
-      });
-
-      document.getElementById('tabMeetings')?.addEventListener('click', () => {
-        state.activeTab = 'meetings';
-        document.getElementById('tabMeetings')?.classList.add('active');
-        document.getElementById('tabBroadcasts')?.classList.remove('active');
-        document.getElementById('panelMeetings')?.classList.add('active');
-        document.getElementById('panelBroadcasts')?.classList.remove('active');
-      });
-
-      document.getElementById('tabBroadcasts')?.addEventListener('click', () => {
-        state.activeTab = 'broadcasts';
-        document.getElementById('tabBroadcasts')?.classList.add('active');
-        document.getElementById('tabMeetings')?.classList.remove('active');
-        document.getElementById('panelBroadcasts')?.classList.add('active');
-        document.getElementById('panelMeetings')?.classList.remove('active');
-      });
-
-      document.getElementById('editModeBtn')?.addEventListener('click', enterEditMode);
-      document.getElementById('pinCancelBtn')?.addEventListener('click', () => {
-        document.getElementById('pinModal')?.classList.remove('open');
-      });
-      document.getElementById('pinConfirmBtn')?.addEventListener('click', confirmPin);
-      document.getElementById('pinInput')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') confirmPin();
-      });
-
-      document.getElementById('addMeetingBtn')?.addEventListener('click', () => {
-        state.data.meetings.push({
-          id: `m_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.meetings.length + 1),
-          room: '', duration: '', time: '', vendor: '', inspector: '',
-          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
-        });
-        renderMeetings();
-        updateCounts();
-      });
-
-      document.getElementById('addBroadcastBtn')?.addEventListener('click', () => {
-        state.data.broadcasts.push({
-          id: `b_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.broadcasts.length + 1),
-          time: '', dept: '', title: '', note: ''
-        });
-        renderBroadcasts();
-        updateCounts();
-      });
-
-      document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
-      document.getElementById('openCameraBtn')?.addEventListener('click', openCamera);
-      document.getElementById('loadFileBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('scheduleImgInput');
-        if (inp) {
-          inp.value = '';
-          inp.click();
-        }
-      });
-      document.getElementById('snapCameraBtn')?.addEventListener('click', snapFromCamera);
-      document.getElementById('closeCameraBtn')?.addEventListener('click', stopCameraStream);
-      document.getElementById('clearCaptureBtn')?.addEventListener('click', () => {
-        clearLiveCapture();
-        const inp = document.getElementById('scheduleImgInput');
-        if (inp) inp.value = '';
-        updatePickedFileLabel();
-      });
-      document.getElementById('scheduleImgInput')?.addEventListener('change', () => {
-        clearLiveCapture();
-        updatePickedFileLabel();
-      });
-      document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
-
-      renderAll();
-      loadSchedule();
-    });
-  </script>
-</body>
-</html>
+      if
