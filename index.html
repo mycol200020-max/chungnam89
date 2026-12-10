@@ -217,6 +217,8 @@
     body.editing .edit-only { display: inline-flex; }
     body.editing .edit-only-cell { display: table-cell; }
     .edit-only-cell { display: none; }
+    .admin-only { display: none; }
+    body.editing .admin-only { display: block; }
     .msg-ok { color: var(--ok); font-weight: 600; }
     .msg-err { color: var(--danger); font-weight: 600; }
     .modal-backdrop {
@@ -335,7 +337,7 @@
     <div class="header-top">
       <h1>전관방송 · 주요회의 통합상황판</h1>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button id="editModeBtn" type="button" class="small">수정 모드</button>
+        <button id="editModeBtn" type="button" class="small">관리자 모드</button>
         <button id="saveBtn" type="button" class="small success edit-only">저장</button>
       </div>
     </div>
@@ -348,7 +350,7 @@
   </header>
 
   <div class="container">
-    <div class="url-box">
+    <div class="url-box admin-only">
       <strong>Apps Script 웹앱 URL</strong>
       <div class="url-row">
         <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px;" />
@@ -455,7 +457,7 @@
 
   <div id="pinModal" class="modal-backdrop">
     <div class="modal">
-      <h2>수정 모드 PIN 입력</h2>
+      <h2>관리자 모드 PIN 입력</h2>
       <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN 번호" style="width:100%;" />
       <div class="modal-actions">
         <button id="pinCancelBtn" type="button" class="small">취소</button>
@@ -699,7 +701,7 @@
         state.isEditing = false;
         document.body.classList.remove('editing');
         const editBtn = document.getElementById('editModeBtn');
-        if (editBtn) editBtn.textContent = '수정 모드';
+        if (editBtn) editBtn.textContent = '관리자 모드';
         await loadSchedule();
       } catch (err) {
         clearTimeout(timer);
@@ -947,7 +949,7 @@
         state.pin = '';
         stopCameraStream();
         document.body.classList.remove('editing');
-        if (editBtn) editBtn.textContent = '수정 모드';
+        if (editBtn) editBtn.textContent = '관리자 모드';
         renderAll();
         return;
       }
@@ -969,7 +971,7 @@
       state.isEditing = true;
       if (pinModal) pinModal.classList.remove('open');
       document.body.classList.add('editing');
-      if (editBtn) editBtn.textContent = '수정 취소';
+      if (editBtn) editBtn.textContent = '관리자 모드 해제';
       renderAll();
     }
 
