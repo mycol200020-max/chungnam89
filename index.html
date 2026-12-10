@@ -16,6 +16,8 @@
       --vip-border: #eab308;
       --iptv-bg: #dcfce7;
       --iptv-border: #22c55e;
+      --today-bg: #e0f2fe;
+      --today-border: #0284c7;
       --danger: #b91c1c;
       --ok: #15803d;
     }
@@ -266,6 +268,90 @@
       justify-content: flex-end;
       margin-top: 12px;
     }
+    .cal-modal {
+      max-width: 360px;
+    }
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .cal-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+    .cal-dow {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .cal-day {
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .cal-day.empty {
+      border-color: transparent;
+      background: transparent;
+      cursor: default;
+    }
+    .cal-day.has-data {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      font-weight: 700;
+    }
+    .cal-day.is-today {
+      background: var(--today-bg);
+      border-color: var(--today-border);
+      color: #0369a1;
+      font-weight: 700;
+    }
+    .cal-day.selected {
+      outline: 2px solid #1d4ed8;
+      outline-offset: -1px;
+    }
+    .cal-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .cal-swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #dcfce7;
+      border: 1px solid #16a34a;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .cal-swatch-today {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--today-bg);
+      border: 1px solid var(--today-border);
+      vertical-align: middle;
+      margin-right: 4px;
+    }
     .vision-box {
       display: none;
       background: #eff6ff;
@@ -361,6 +447,7 @@
     <div class="header-controls">
       <label for="dateInput" style="font-size:12px;">기준일</label>
       <input id="dateInput" type="date" />
+      <button id="openCalBtn" type="button" class="small">달력</button>
       <button id="refreshBtn" type="button" class="small primary">조회</button>
       <input id="searchInput" type="search" placeholder="검색(회의명, 부서, 장소, 방송내용)" style="flex:1; min-width:180px;" />
     </div>
@@ -472,6 +559,34 @@
     </section>
   </div>
 
+  <div id="calendarModal" class="modal-backdrop">
+    <div class="modal cal-modal">
+      <div class="cal-header">
+        <button id="prevMonthBtn" type="button" class="small">◀</button>
+        <div id="calMonthTitle" class="cal-title">2026년 12월</div>
+        <button id="nextMonthBtn" type="button" class="small">▶</button>
+      </div>
+      <div id="calStatus" style="font-size:11px; color:var(--muted); margin-bottom:6px;"></div>
+      <div class="cal-grid" id="calDowRow">
+        <div class="cal-dow">일</div>
+        <div class="cal-dow">월</div>
+        <div class="cal-dow">화</div>
+        <div class="cal-dow">수</div>
+        <div class="cal-dow">목</div>
+        <div class="cal-dow">금</div>
+        <div class="cal-dow">토</div>
+      </div>
+      <div class="cal-grid" id="calDaysGrid"></div>
+      <div class="cal-legend">
+        <span><span class="cal-swatch-today"></span>오늘</span>
+        <span><span class="cal-swatch"></span>데이터 있음</span>
+      </div>
+      <div class="modal-actions">
+        <button id="closeCalBtn" type="button" class="small">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <div id="pinModal" class="modal-backdrop">
     <div class="modal">
       <h2>관리자 모드 PIN 입력</h2>
@@ -496,7 +611,10 @@
       query: '',
       data: { broadcasts: [], meetings: [] },
       liveCapture: null,
-      cameraStream: null
+      cameraStream: null,
+      calYear: 2026,
+      calMonth: 12,
+      monthDataDates: new Set()
     };
 
     function getWebAppUrl() {
@@ -659,6 +777,92 @@
       renderMeetings();
       renderBroadcasts();
       updateCounts();
+    }
+
+    function renderCustomCalendar() {
+      const titleEl = document.getElementById('calMonthTitle');
+      const gridEl = document.getElementById('calDaysGrid');
+      const statusEl = document.getElementById('calStatus');
+      if (!titleEl || !gridEl) return;
+
+      const y = state.calYear;
+      const m = state.calMonth;
+      titleEl.textContent = `${y}년 ${m}월`;
+
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const lastDay = new Date(y, m, 0).getDate();
+      const todayStr = todayLocalStr();
+      const selectedDate = document.getElementById('dateInput')?.value || state.date || '';
+
+      gridEl.innerHTML = '';
+      for (let i = 0; i < firstDow; i++) {
+        const emptyBtn = document.createElement('button');
+        emptyBtn.type = 'button';
+        emptyBtn.className = 'cal-day empty';
+        emptyBtn.disabled = true;
+        gridEl.appendChild(emptyBtn);
+      }
+
+      for (let day = 1; day <= lastDay; day++) {
+        const mm = String(m).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        const ymd = `${y}-${mm}-${dd}`;
+        const hasData = state.monthDataDates.has(ymd);
+        const isToday = ymd === todayStr;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-day';
+        if (hasData) btn.classList.add('has-data');
+        if (isToday) btn.classList.add('is-today');
+        if (ymd === selectedDate) btn.classList.add('selected');
+        btn.textContent = String(day);
+        btn.addEventListener('click', () => {
+          const dateInp = document.getElementById('dateInput');
+          if (dateInp) dateInp.value = ymd;
+          document.getElementById('calendarModal')?.classList.remove('open');
+          loadSchedule();
+        });
+        gridEl.appendChild(btn);
+      }
+
+      if (statusEl) {
+        statusEl.textContent = `데이터 있는 날짜 ${state.monthDataDates.size}일 표시됨`;
+      }
+    }
+
+    async function loadMonthDataDates(year, month) {
+      const statusEl = document.getElementById('calStatus');
+      const webAppUrl = getWebAppUrl();
+      const ym = `${year}-${String(month).padStart(2, '0')}`;
+      state.monthDataDates = new Set();
+      renderCustomCalendar();
+
+      if (!webAppUrl) {
+        if (statusEl) statusEl.textContent = '웹앱 URL이 설정되지 않았습니다.';
+        return;
+      }
+      if (statusEl) statusEl.textContent = `${ym} 일정 보유 날짜 조회 중...`;
+
+      try {
+        const url = `${webAppUrl}?action=getDatesByMonth&month=${encodeURIComponent(ym)}&_cb=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
+        const json = await res.json();
+        const list = Array.isArray(json.dates) ? json.dates : (Array.isArray(json.data?.dates) ? json.data.dates : []);
+        state.monthDataDates = new Set(list.map(String));
+        renderCustomCalendar();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `날짜 목록 조회 실패: ${err.message}`;
+      }
+    }
+
+    function openCustomCalendar() {
+      const baseDate = document.getElementById('dateInput')?.value || state.date || todayLocalStr();
+      const parts = baseDate.split('-');
+      state.calYear = Number(parts[0]) || 2026;
+      state.calMonth = Number(parts[1]) || 12;
+      document.getElementById('calendarModal')?.classList.add('open');
+      loadMonthDataDates(state.calYear, state.calMonth);
     }
 
     async function loadSchedule() {
@@ -1034,6 +1238,27 @@
         if (urlInput) urlInput.value = DEFAULT_WEB_APP_URL;
         setStatus('기본 웹앱 URL로 복원되었습니다.', 'ok');
         loadSchedule();
+      });
+
+      document.getElementById('openCalBtn')?.addEventListener('click', openCustomCalendar);
+      document.getElementById('closeCalBtn')?.addEventListener('click', () => {
+        document.getElementById('calendarModal')?.classList.remove('open');
+      });
+      document.getElementById('prevMonthBtn')?.addEventListener('click', () => {
+        state.calMonth -= 1;
+        if (state.calMonth < 1) {
+          state.calMonth = 12;
+          state.calYear -= 1;
+        }
+        loadMonthDataDates(state.calYear, state.calMonth);
+      });
+      document.getElementById('nextMonthBtn')?.addEventListener('click', () => {
+        state.calMonth += 1;
+        if (state.calMonth > 12) {
+          state.calMonth = 1;
+          state.calYear += 1;
+        }
+        loadMonthDataDates(state.calYear, state.calMonth);
       });
 
       document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
