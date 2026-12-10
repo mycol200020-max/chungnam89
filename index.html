@@ -558,10 +558,15 @@
     async function saveSchedule() {
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
       setStatus(`${targetDate} 저장 중...`);
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+
       try {
         const res = await fetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          signal: controller.signal,
           body: JSON.stringify({
             action: 'saveByDate',
             pin: state.pin,
@@ -570,15 +575,21 @@
             meetings: state.data.meetings
           })
         });
+        clearTimeout(timer);
+
         const json = await res.json();
-        if (!json.ok) throw new Error(json.error || '저장 실패');
+        if (json.ok === false) throw new Error(json.error || '저장 실패');
+
         setStatus(json.message || `${targetDate} 저장 완료`, 'ok');
         state.isEditing = false;
         document.body.classList.remove('editing');
-        document.getElementById('editModeBtn').textContent = '수정 모드';
+        const editBtn = document.getElementById('editModeBtn');
+        if (editBtn) editBtn.textContent = '수정 모드';
         await loadSchedule();
       } catch (err) {
-        setStatus(`저장 오류: ${err.message}`, 'err');
+        clearTimeout(timer);
+        const msg = err.name === 'AbortError' ? '응답 시간 초과 (8초)' : err.message;
+        setStatus(`저장 오류: ${msg}`, 'err');
       }
     }
 
