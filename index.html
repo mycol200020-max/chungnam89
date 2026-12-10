@@ -1224,6 +1224,18 @@
       });
     }
 
+    function extractJsonObject(rawText) {
+      const cleaned = String(rawText || '')
+        .replace(/```json|```/gi, '')
+        .trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+        throw new Error('JSON 형식을 찾지 못했습니다.');
+      }
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+
     async function parseScheduleImage() {
       const apiKey = document.getElementById('geminiKeyInput').value.trim();
       const fileInput = document.getElementById('scheduleImgInput');
@@ -1250,7 +1262,7 @@
 
       const prompt = `
 이미지는 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표입니다.
-마크다운 코드블록 없이 순수 JSON만 반환하세요.
+마크다운 코드블록이나 설명 없이 순수 JSON만 반환하세요.
 
 {
   "broadcasts": [
@@ -1274,7 +1286,7 @@
     }
   ]
 }
-시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 없는 항목은 빈 문자열("")로 채우세요.
+시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
 `;
 
       try {
@@ -1294,37 +1306,38 @@
           }
         );
         const raw = await res.json();
-        if (raw.error) throw new Error(raw.error.message || 'Gemini API 오류');
+        if (!res.ok || raw.error) {
+          throw new Error(raw?.error?.message || `HTTP ${res.status}`);
+        }
 
         const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleanJson = text.replace(/```json|```/g, '').trim();
-        const parsed = JSON.parse(cleanJson);
+        const parsed = extractJsonObject(text);
 
         state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
           id: `b_${i + 1}`,
           date: targetDate,
-          seq: b.seq || String(i + 1),
-          time: b.time || '',
-          dept: b.dept || '',
-          title: b.title || '',
-          note: b.note || ''
+          seq: String(b.seq ?? (i + 1)).trim(),
+          time: String(b.time ?? '').trim(),
+          dept: String(b.dept ?? '').trim(),
+          title: String(b.title ?? '').trim(),
+          note: String(b.note ?? '').trim()
         }));
 
         state.data.meetings = (parsed.meetings || []).map((m, i) => ({
           id: `m_${i + 1}`,
           date: targetDate,
-          seq: m.seq || String(i + 1),
-          room: m.room || '',
-          duration: m.duration || '',
-          time: m.time || '',
-          vendor: m.vendor || '',
-          inspector: m.inspector || '',
-          title: m.title || '',
-          dept: m.dept || '',
-          handler: m.handler || '',
-          phone: m.phone || '',
-          attendees: m.attendees || '',
-          equip: m.equip || ''
+          seq: String(m.seq ?? (i + 1)).trim(),
+          room: String(m.room ?? '').trim(),
+          duration: String(m.duration ?? '').trim(),
+          time: String(m.time ?? '').trim(),
+          vendor: String(m.vendor ?? '').trim(),
+          inspector: String(m.inspector ?? '').trim(),
+          title: String(m.title ?? '').trim(),
+          dept: String(m.dept ?? '').trim(),
+          handler: String(m.handler ?? '').trim(),
+          phone: String(m.phone ?? '').trim(),
+          attendees: String(m.attendees ?? '').trim(),
+          equip: String(m.equip ?? '').trim()
         }));
 
         clearLiveCapture();
