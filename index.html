@@ -18,6 +18,8 @@
       --vip-border: #eab308;
       --iptv-bg: #dcfce7;
       --iptv-border: #22c55e;
+      --council-bg: #dcfce7;
+      --council-border: #16a34a;
       --today-bg: #e0f2fe;
       --today-border: #0284c7;
       --danger: #b91c1c;
@@ -245,6 +247,21 @@
     .iptv-badge {
       display: inline-block;
       background: #16a34a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.council-row td {
+      background: var(--council-bg);
+      border-top-color: var(--council-border);
+      border-bottom-color: var(--council-border);
+    }
+    .council-badge {
+      display: inline-block;
+      background: #15803d;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -696,6 +713,11 @@
       return text.includes('지사') || text.includes('부지사') || text.includes('실장') || text.includes('VIP');
     }
 
+    function isCouncilRow(m) {
+      const text = `${m.seq || ''} ${m.room || ''} ${m.title || ''} ${m.dept || ''} ${m.equip || ''}`;
+      return /[\u2460-\u2473\u3251-\u325F\u32B1-\u32BF]/.test(text) || /의회/.test(`${m.room || ''} ${m.title || ''}`);
+    }
+
     function isIptvRow(b) {
       const text = `${b.title || ''} ${b.note || ''} ${b.dept || ''}`;
       return /IPTV\s*-?\s*\d+/i.test(text) || /IP\s*티비\s*-?\s*\d+/i.test(text);
@@ -728,10 +750,16 @@
       state.data.meetings.forEach((m, idx) => {
         if (!state.isEditing && !matchesQuery(m)) return;
         const tr = document.createElement('tr');
-        if (isVipRow(m)) tr.className = 'vip-row';
+        const council = isCouncilRow(m);
+        if (council) {
+          tr.className = 'council-row';
+        } else if (isVipRow(m)) {
+          tr.className = 'vip-row';
+        }
 
         if (!state.isEditing) {
-          const vipBadge = isVipRow(m) ? '<span class="vip-badge">VIP</span>' : '';
+          const vipBadge = (!council && isVipRow(m)) ? '<span class="vip-badge">VIP</span>' : '';
+          const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
@@ -740,7 +768,7 @@
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${vipBadge}</td>
+            <td class="col-title">${m.title || ''}${councilBadge}${vipBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
@@ -755,7 +783,11 @@
             if (f === 'dept') td.className = 'col-dept';
             const inp = document.createElement('input');
             inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
-            inp.addEventListener('input', e => { state.data.meetings[idx][f] = e.target.value; });
+            inp.addEventListener('input', e => {
+              state.data.meetings[idx][f] = e.target.value;
+              const nextCouncil = isCouncilRow(state.data.meetings[idx]);
+              tr.className = nextCouncil ? 'council-row' : (isVipRow(state.data.meetings[idx]) ? 'vip-row' : '');
+            });
             td.appendChild(inp);
             tr.appendChild(td);
           });
@@ -1192,7 +1224,7 @@
     }
   ]
 }
-시각은 HH:mm(24시간제)로 맞추고, 없는 항목은 빈 문자열("")로 채우세요.
+시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 없는 항목은 빈 문자열("")로 채우세요.
 `;
 
       try {
