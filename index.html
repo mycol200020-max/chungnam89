@@ -12,6 +12,8 @@
       --text: #18202c;
       --muted: #5c687a;
       --primary: #1d4ed8;
+      --discord: #5865f2;
+      --discord-hover: #4752c4;
       --vip-bg: #fff8cc;
       --vip-border: #eab308;
       --iptv-bg: #dcfce7;
@@ -94,6 +96,18 @@
       border-color: #fca5a5;
       color: var(--danger);
     }
+    button.discord {
+      background: var(--discord);
+      border-color: var(--discord);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.discord:hover {
+      background: var(--discord-hover);
+      border-color: var(--discord-hover);
+    }
     button.small {
       padding: 5px 8px;
       font-size: 12px;
@@ -148,9 +162,21 @@
       margin-bottom: 10px;
       flex-wrap: wrap;
     }
+    .panel-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .panel-title {
       font-size: 15px;
       font-weight: 700;
+    }
+    .panel-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .table-wrap {
       overflow-x: auto;
@@ -465,6 +491,11 @@
         <button id="saveUrlBtn" type="button" class="small primary">URL 저장</button>
         <button id="resetUrlBtn" type="button" class="small">기본값</button>
       </div>
+      <div style="margin-top:10px;"><strong>디스코드 알림 채널 초대 링크</strong></div>
+      <div class="url-row">
+        <input id="discordUrlInput" type="url" placeholder="https://discord.gg/4gQ8XdRuD" style="flex:1; min-width:220px;" />
+        <button id="saveDiscordUrlBtn" type="button" class="small primary">링크 저장</button>
+      </div>
     </div>
 
     <div class="status-bar">
@@ -541,8 +572,13 @@
 
     <section id="panelBroadcasts" class="panel">
       <div class="panel-head">
-        <div class="panel-title">전관방송</div>
-        <button id="addBroadcastBtn" type="button" class="small edit-only">+ 방송 행 추가</button>
+        <div class="panel-title-wrap">
+          <div class="panel-title">전관방송</div>
+          <button id="discordJoinBtn" type="button" class="small discord">디스코드 알림 채널 가입</button>
+        </div>
+        <div class="panel-actions">
+          <button id="addBroadcastBtn" type="button" class="small edit-only">+ 방송 행 추가</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -604,8 +640,10 @@
 
   <script>
     const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
+    const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/4gQ8XdRuD';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_API = 'GEMINI_VISION_API_KEY';
+    const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
 
     const state = {
       date: '',
@@ -627,6 +665,22 @@
       const fromInput = inp ? inp.value.trim() : '';
       if (fromInput) return fromInput;
       return (localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL).trim();
+    }
+
+    function getDiscordInviteUrl() {
+      const inp = document.getElementById('discordUrlInput');
+      const fromInput = inp ? inp.value.trim() : '';
+      if (fromInput) return fromInput;
+      return (localStorage.getItem(STORAGE_KEY_DISCORD_URL) || DEFAULT_DISCORD_INVITE_URL).trim();
+    }
+
+    function handleDiscordJoinClick() {
+      const url = getDiscordInviteUrl();
+      if (!url) {
+        setStatus('디스코드 초대 링크가 비어 있습니다.', 'err');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     function todayLocalStr() {
@@ -1242,10 +1296,12 @@
       const dateInput = document.getElementById('dateInput');
       const keyInput = document.getElementById('geminiKeyInput');
       const urlInput = document.getElementById('webAppUrlInput');
+      const discordInput = document.getElementById('discordUrlInput');
 
       if (dateInput) dateInput.value = today;
       if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
       if (urlInput) urlInput.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
+      if (discordInput) discordInput.value = localStorage.getItem(STORAGE_KEY_DISCORD_URL) || DEFAULT_DISCORD_INVITE_URL;
 
       document.getElementById('saveUrlBtn')?.addEventListener('click', () => {
         const val = (urlInput ? urlInput.value : '').trim();
@@ -1266,6 +1322,18 @@
         setStatus('기본 웹앱 URL로 복원되었습니다.', 'ok');
         loadSchedule();
       });
+
+      document.getElementById('saveDiscordUrlBtn')?.addEventListener('click', () => {
+        const val = (discordInput ? discordInput.value : '').trim();
+        if (!val) {
+          setStatus('디스코드 초대 링크를 입력하세요.', 'err');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY_DISCORD_URL, val);
+        setStatus('디스코드 채널 링크가 저장되었습니다.', 'ok');
+      });
+
+      document.getElementById('discordJoinBtn')?.addEventListener('click', handleDiscordJoinClick);
 
       dateInput?.addEventListener('click', openCustomCalendar);
       document.getElementById('openCalBtn')?.addEventListener('click', openCustomCalendar);
