@@ -825,7 +825,9 @@
     }
 
     function hasFloorPlan(m) {
-      return Boolean(String((m && m.floorPlanUrl) || '').trim());
+      const url = String((m && m.floorPlanUrl) || '').trim();
+      return Boolean(url) && url.toLowerCase() !== 'undefined' && url.toLowerCase() !== 'null';
+    }
     }
 
     function openFloorPlanModal(m) {
