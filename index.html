@@ -235,6 +235,23 @@
       min-width: 240px;
       line-height: 1.4;
     }
+    .room-link {
+      color: #1d4ed8;
+      text-decoration: underline;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .floorplan-badge {
+      display: inline-block;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
     tr.vip-row td {
       background: var(--vip-bg);
       border-top-color: var(--vip-border);
@@ -346,6 +363,19 @@
       width: 100%;
       max-width: 340px;
     }
+    .modal.floorplan-modal {
+      max-width: 780px;
+      max-height: 90vh;
+      overflow: auto;
+    }
+    .floorplan-img {
+      width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0f172a;
+    }
     .modal h2 {
       margin: 0 0 10px;
       font-size: 16px;
@@ -355,6 +385,7 @@
       gap: 8px;
       justify-content: flex-end;
       margin-top: 12px;
+      flex-wrap: wrap;
     }
     .cal-modal {
       max-width: 360px;
@@ -612,12 +643,14 @@
               <th>행정전화</th>
               <th>참석인원</th>
               <th>영상음향지원</th>
+              <th class="edit-only-cell">도면</th>
               <th class="col-narrow edit-only-cell">삭제</th>
             </tr>
           </thead>
           <tbody id="meetingsBody"></tbody>
         </table>
       </div>
+      <input id="floorPlanFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
     </section>
 
     <section id="panelBroadcasts" class="panel">
@@ -647,6 +680,17 @@
         </table>
       </div>
     </section>
+  </div>
+
+  <div id="floorPlanModal" class="modal-backdrop">
+    <div class="modal floorplan-modal">
+      <h2 id="floorPlanTitle">회의실 배치도면</h2>
+      <img id="floorPlanImg" class="floorplan-img" alt="회의실 배치도면" />
+      <div class="modal-actions">
+        <a id="floorPlanOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="small" style="text-decoration:none; border:1px solid #cbd5e1; border-radius:8px; padding:5px 8px; font-size:12px; font-weight:600; color:#18202c;">원본 새창</a>
+        <button id="closeFloorPlanBtn" type="button" class="small primary">닫기</button>
+      </div>
+    </div>
   </div>
 
   <div id="calendarModal" class="modal-backdrop">
@@ -704,6 +748,7 @@
       data: { broadcasts: [], meetings: [] },
       liveCapture: null,
       cameraStream: null,
+      floorPlanTargetIdx: null,
       calYear: 2026,
       calMonth: 12,
       monthDataDates: new Set(),
@@ -779,6 +824,76 @@
       return '';
     }
 
+    function hasFloorPlan(m) {
+      return Boolean(String((m && m.floorPlanUrl) || '').trim());
+    }
+
+    function openFloorPlanModal(m) {
+      const url = String((m && m.floorPlanUrl) || '').trim();
+      if (!url) return;
+      const modal = document.getElementById('floorPlanModal');
+      const titleEl = document.getElementById('floorPlanTitle');
+      const imgEl = document.getElementById('floorPlanImg');
+      const linkEl = document.getElementById('floorPlanOpenLink');
+      if (titleEl) titleEl.textContent = `${m.room || '회의실'} 배치도면${m.title ? ` — ${m.title}` : ''}`;
+      if (imgEl) imgEl.src = url;
+      if (linkEl) linkEl.href = url;
+      if (modal) modal.classList.add('open');
+    }
+
+    function triggerFloorPlanUpload(idx) {
+      state.floorPlanTargetIdx = idx;
+      const inp = document.getElementById('floorPlanFileInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    async function handleFloorPlanFileSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      const idx = state.floorPlanTargetIdx;
+      if (!file || idx === null || !state.data.meetings[idx]) return;
+
+      const webAppUrl = getWebAppUrl();
+      if (!webAppUrl) {
+        setStatus('Apps Script 웹앱 URL이 설정되지 않았습니다.', 'err');
+        return;
+      }
+
+      const meeting = state.data.meetings[idx];
+      const targetDate = meeting.date || document.getElementById('dateInput')?.value || state.date || todayLocalStr();
+      setStatus(`${meeting.room || '회의실'} 도면 업로드 중...`);
+
+      try {
+        const compressed = await fileToCompressedJpeg(file, 1600, 0.85);
+        const res = await fetch(webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'uploadFloorPlan',
+            date: targetDate,
+            room: meeting.room || '회의실',
+            mimeType: compressed.mimeType,
+            imageBase64: compressed.base64
+          })
+        });
+        const json = await res.json();
+        if (!json.ok || !json.imageUrl) {
+          throw new Error(json.error || '도면 업로드 실패');
+        }
+
+        state.data.meetings[idx].floorPlanUrl = json.imageUrl;
+        markDirty(true);
+        renderMeetings();
+        setStatus('도면 업로드 완료 — [저장]을 눌러 시트에 반영하세요.', 'ok');
+      } catch (err) {
+        setStatus(`도면 업로드 오류: ${err.message}`, 'err');
+      } finally {
+        state.floorPlanTargetIdx = null;
+      }
+    }
+
     function isIptvRow(b) {
       const text = `${b.title || ''} ${b.note || ''} ${b.dept || ''}`;
       return /IPTV\s*-?\s*\d+/i.test(text) || /IP\s*티비\s*-?\s*\d+/i.test(text);
@@ -818,25 +933,34 @@
         tr.className = getMeetingRowClass(m);
 
         if (!state.isEditing) {
+          const floorPlanFlag = hasFloorPlan(m);
+          const floorPlanBadge = floorPlanFlag ? '<span class="floorplan-badge">도면있음</span>' : '';
           const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
           const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
+          const roomHtml = floorPlanFlag
+            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}</span>`
+            : `${m.room || ''}`;
+
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
-            <td>${m.room || ''}</td>
+            <td>${roomHtml}</td>
             <td>${m.duration || ''}</td>
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
+            <td class="col-title">${floorPlanBadge}${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
             <td>${m.attendees || ''}</td>
             <td>${m.equip || ''}</td>
           `;
+          if (floorPlanFlag) {
+            tr.querySelector('[data-floorplan-idx]')?.addEventListener('click', () => openFloorPlanModal(m));
+          }
         } else {
           const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
           fields.forEach(f => {
@@ -853,6 +977,17 @@
             td.appendChild(inp);
             tr.appendChild(td);
           });
+
+          const fpTd = document.createElement('td');
+          fpTd.className = 'edit-only-cell';
+          const fpBtn = document.createElement('button');
+          fpBtn.type = 'button';
+          fpBtn.className = 'small';
+          fpBtn.textContent = hasFloorPlan(m) ? '도면교체' : '도면등록';
+          fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
+          fpTd.appendChild(fpBtn);
+          tr.appendChild(fpTd);
+
           const delTd = document.createElement('td');
           delTd.className = 'col-narrow edit-only-cell';
           const delBtn = document.createElement('button');
@@ -1318,7 +1453,8 @@
         handler: String(m.handler ?? '').trim(),
         phone: String(m.phone ?? '').trim(),
         attendees: String(m.attendees ?? '').trim(),
-        equip: String(m.equip ?? '').trim()
+        equip: String(m.equip ?? '').trim(),
+        floorPlanUrl: String(m.floorPlanUrl ?? '').trim()
       }));
     }
 
@@ -1517,6 +1653,11 @@ ${sheetSection}
 
       document.getElementById('discordJoinBtn')?.addEventListener('click', handleDiscordJoinClick);
 
+      document.getElementById('closeFloorPlanBtn')?.addEventListener('click', () => {
+        document.getElementById('floorPlanModal')?.classList.remove('open');
+      });
+      document.getElementById('floorPlanFileInput')?.addEventListener('change', handleFloorPlanFileSelected);
+
       dateInput?.addEventListener('click', openCustomCalendar);
       document.getElementById('openCalBtn')?.addEventListener('click', openCustomCalendar);
       document.getElementById('closeCalBtn')?.addEventListener('click', () => {
@@ -1577,7 +1718,8 @@ ${sheetSection}
           date: state.date || todayLocalStr(),
           seq: String(state.data.meetings.length + 1),
           room: '', duration: '', time: '', vendor: '', inspector: '',
-          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
+          title: '', dept: '', handler: '', phone: '', attendees: '', equip: '',
+          floorPlanUrl: ''
         });
         markDirty(true);
         renderMeetings();
