@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>전관방송 · 주요회의 통합상황판</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
   <style>
     :root {
       --bg: #f4f6f9;
@@ -1622,6 +1624,9 @@ ${sheetSection}
       loadSchedule().finally(() => {
         if (ty && tm) loadMonthDataDates(Number(ty), Number(tm), false, 1);
       });
+      if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
     });
   </script>
 </body>
