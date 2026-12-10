@@ -88,6 +88,10 @@
       background: #fff;
       color: var(--text);
     }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     button.primary {
       background: #2563eb;
       border-color: #2563eb;
@@ -451,12 +455,6 @@
       flex-wrap: wrap;
       margin-top: 6px;
     }
-    .btn-pair {
-      display: inline-flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: nowrap;
-    }
     .picked-file-name {
       color: var(--muted);
       font-size: 12px;
@@ -710,6 +708,18 @@
       monthCache: {}
     };
 
+    let isParsingSchedule = false;
+    let isDirtySchedule = false;
+
+    function markDirty(dirty = true) {
+      isDirtySchedule = dirty;
+    }
+
+    function confirmDiscardIfDirty() {
+      if (!isDirtySchedule) return true;
+      return window.confirm('저장하지 않은 변경/업로드 내용이 있습니다. 그대로 이동할까요?');
+    }
+
     function getWebAppUrl() {
       const inp = document.getElementById('webAppUrlInput');
       const fromInput = inp ? inp.value.trim() : '';
@@ -836,6 +846,7 @@
             inp.addEventListener('input', e => {
               state.data.meetings[idx][f] = e.target.value;
               tr.className = getMeetingRowClass(state.data.meetings[idx]);
+              markDirty(true);
             });
             td.appendChild(inp);
             tr.appendChild(td);
@@ -848,6 +859,7 @@
           delBtn.textContent = 'X';
           delBtn.addEventListener('click', () => {
             state.data.meetings.splice(idx, 1);
+            markDirty(true);
             renderMeetings();
             updateCounts();
           });
@@ -891,6 +903,7 @@
               if (f === 'title' || f === 'note' || f === 'dept') {
                 tr.classList.toggle('iptv-row', isIptvRow(state.data.broadcasts[idx]));
               }
+              markDirty(true);
             });
             td.appendChild(inp);
             tr.appendChild(td);
@@ -903,6 +916,7 @@
           delBtn.textContent = 'X';
           delBtn.addEventListener('click', () => {
             state.data.broadcasts.splice(idx, 1);
+            markDirty(true);
             renderBroadcasts();
             updateCounts();
           });
@@ -958,6 +972,7 @@
         if (ymd === selectedDate) btn.classList.add('selected');
         btn.textContent = String(day);
         btn.addEventListener('click', () => {
+          if (!confirmDiscardIfDirty()) return;
           const dateInp = document.getElementById('dateInput');
           if (dateInp) dateInp.value = ymd;
           document.getElementById('calendarModal')?.classList.remove('open');
@@ -1022,6 +1037,7 @@
     }
 
     async function loadSchedule() {
+      if (!confirmDiscardIfDirty()) return;
       const webAppUrl = getWebAppUrl();
       if (!webAppUrl) {
         setStatus('Apps Script 웹앱 URL을 입력하세요.', 'err');
@@ -1049,6 +1065,7 @@
         state.data.meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
         state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
 
+        markDirty(false);
         renderAll();
         setStatus(`${targetDate} 기준 조회 완료`, 'ok');
       } catch (err) {
@@ -1088,6 +1105,7 @@
         const json = await res.json();
         if (json.ok === false) throw new Error(json.error || '저장 실패');
 
+        markDirty(false);
         const [sy, sm] = targetDate.split('-');
         if (sy && sm) delete state.monthCache[`${sy}-${sm}`];
 
@@ -1231,13 +1249,19 @@
 
     function readSpreadsheetAsText(file) {
       return new Promise((resolve, reject) => {
-        if (typeof XLSX === 'undefined') {
-          reject(new Error('엑셀 파서(SheetJS) 로딩 실패 — 네트워크 확인 필요'));
-          return;
-        }
         const reader = new FileReader();
         reader.onload = e => {
           try {
+            const name = String(file.name || '').toLowerCase();
+            if (name.endsWith('.csv')) {
+              const decoder = new TextDecoder('utf-8');
+              resolve(`[CSV 파일: ${file.name}]\n${decoder.decode(e.target.result)}`);
+              return;
+            }
+            if (typeof XLSX === 'undefined') {
+              reject(new Error('엑셀 파서(SheetJS) 로딩 실패 — 네트워크 확인 필요'));
+              return;
+            }
             const data = new Uint8Array(e.target.result);
             const wb = XLSX.read(data, { type: 'array', raw: false });
             const chunks = wb.SheetNames.map(sheetName => {
@@ -1351,8 +1375,10 @@ ${sheetSection}
     }
 
     async function parseScheduleImage() {
+      if (isParsingSchedule) return;
       const apiKey = document.getElementById('geminiKeyInput').value.trim();
       const fileInput = document.getElementById('scheduleImgInput');
+      const parseBtn = document.getElementById('parseImgBtn');
       const file = fileInput.files && fileInput.files[0];
       const vStatus = document.getElementById('visionStatus');
 
@@ -1364,14 +1390,17 @@ ${sheetSection}
       if (apiKey) localStorage.setItem(STORAGE_KEY_API, apiKey);
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
 
+      isParsingSchedule = true;
+      if (parseBtn) parseBtn.disabled = true;
+
       try {
         let parsed = null;
 
         if (!state.liveCapture && file && isSpreadsheetFile(file)) {
-          vStatus.textContent = '엑셀 파일 읽는 중...';
+          vStatus.textContent = '엑셀/CSV 파일 읽는 중...';
           const sheetText = await readSpreadsheetAsText(file);
           if (!apiKey) {
-            throw new Error('엑셀 항목을 표로 변환하려면 Gemini API Key를 입력하세요.');
+            throw new Error('엑셀/CSV 항목을 표로 변환하려면 Gemini API Key를 입력하세요.');
           }
           vStatus.textContent = '엑셀 일정 구조화 중...';
           parsed = await callGeminiWithParts(apiKey, [{ text: buildSchedulePrompt(targetDate, sheetText) }]);
@@ -1389,13 +1418,18 @@ ${sheetSection}
         }
 
         applyParsedSchedule(parsed, targetDate);
+
         clearLiveCapture();
         if (fileInput) fileInput.value = '';
         updatePickedFileLabel();
+        markDirty(true);
         renderAll();
         vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
       } catch (err) {
         vStatus.textContent = `인식 실패: ${err.message}`;
+      } finally {
+        isParsingSchedule = false;
+        if (parseBtn) parseBtn.disabled = false;
       }
     }
 
@@ -1403,12 +1437,14 @@ ${sheetSection}
       const pinModal = document.getElementById('pinModal');
       const editBtn = document.getElementById('editModeBtn');
       if (state.isEditing) {
+        if (!confirmDiscardIfDirty()) return;
         state.isEditing = false;
         state.pin = '';
+        markDirty(false);
         stopCameraStream();
         document.body.classList.remove('editing');
         if (editBtn) editBtn.textContent = '관리자 모드';
-        renderAll();
+        loadSchedule();
         return;
       }
       const pinInput = document.getElementById('pinInput');
@@ -1541,6 +1577,7 @@ ${sheetSection}
           room: '', duration: '', time: '', vendor: '', inspector: '',
           title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
         });
+        markDirty(true);
         renderMeetings();
         updateCounts();
       });
@@ -1552,6 +1589,7 @@ ${sheetSection}
           seq: String(state.data.broadcasts.length + 1),
           time: '', dept: '', title: '', note: ''
         });
+        markDirty(true);
         renderBroadcasts();
         updateCounts();
       });
