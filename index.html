@@ -403,6 +403,7 @@
 
     function setStatus(msg, type) {
       const el = document.getElementById('statusText');
+      if (!el) return;
       el.textContent = msg;
       el.className = type === 'ok' ? 'msg-ok' : (type === 'err' ? 'msg-err' : '');
     }
@@ -410,11 +411,13 @@
     function updateCounts() {
       const mCnt = state.data.meetings.length;
       const bCnt = state.data.broadcasts.length;
-      document.getElementById('countText').textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
+      const el = document.getElementById('countText');
+      if (el) el.textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
     }
 
     function renderMeetings() {
       const tbody = document.getElementById('meetingsBody');
+      if (!tbody) return;
       tbody.innerHTML = '';
       state.data.meetings.forEach((m, idx) => {
         if (!state.isEditing && !matchesQuery(m)) return;
@@ -470,6 +473,7 @@
 
     function renderBroadcasts() {
       const tbody = document.getElementById('broadcastsBody');
+      if (!tbody) return;
       tbody.innerHTML = '';
       state.data.broadcasts.forEach((b, idx) => {
         if (!state.isEditing && !matchesQuery(b)) return;
@@ -523,16 +527,31 @@
       const targetDate = document.getElementById('dateInput').value || todayLocalStr();
       state.date = targetDate;
       setStatus(`${targetDate} 일정 조회 중...`);
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+
       try {
-        const res = await fetch(`${WEB_APP_URL}?date=${encodeURIComponent(targetDate)}`);
+        const url = `${WEB_APP_URL}?action=getByDate&date=${encodeURIComponent(targetDate)}&_cb=${Date.now()}`;
+        const res = await fetch(url, {
+          signal: controller.signal,
+          cache: 'no-store'
+        });
+        clearTimeout(timer);
+
         const json = await res.json();
-        if (!json.ok) throw new Error(json.error || '조회 실패');
-        state.data.meetings = json.data?.meetings || [];
-        state.data.broadcasts = json.data?.broadcasts || [];
+        if (json.ok === false) throw new Error(json.error || '조회 실패');
+
+        const payload = json.data || json;
+        state.data.meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
+        state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
+
         renderAll();
         setStatus(`${targetDate} 기준 조회 완료`, 'ok');
       } catch (err) {
-        setStatus(`조회 오류: ${err.message}`, 'err');
+        clearTimeout(timer);
+        const msg = err.name === 'AbortError' ? '응답 시간 초과 (8초)' : err.message;
+        setStatus(`조회 오류: ${msg}`, 'err');
       }
     }
 
@@ -668,4 +687,118 @@
           dept: m.dept || '',
           handler: m.handler || '',
           phone: m.phone || '',
-          attendees: m.attend
+          attendees: m.attendees || '',
+          equip: m.equip || ''
+        }));
+
+        renderAll();
+        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
+      } catch (err) {
+        vStatus.textContent = `인식 실패: ${err.message}`;
+      }
+    }
+
+    function enterEditMode() {
+      const pinModal = document.getElementById('pinModal');
+      const editBtn = document.getElementById('editModeBtn');
+      if (state.isEditing) {
+        state.isEditing = false;
+        state.pin = '';
+        document.body.classList.remove('editing');
+        if (editBtn) editBtn.textContent = '수정 모드';
+        renderAll();
+        return;
+      }
+      const pinInput = document.getElementById('pinInput');
+      if (pinInput) pinInput.value = '';
+      if (pinModal) {
+        pinModal.classList.add('open');
+        if (pinInput) pinInput.focus();
+      }
+    }
+
+    function confirmPin() {
+      const pinModal = document.getElementById('pinModal');
+      const pinInput = document.getElementById('pinInput');
+      const editBtn = document.getElementById('editModeBtn');
+      const pinVal = (pinInput ? pinInput.value : '').trim();
+      if (!pinVal) return;
+      state.pin = pinVal;
+      state.isEditing = true;
+      if (pinModal) pinModal.classList.remove('open');
+      document.body.classList.add('editing');
+      if (editBtn) editBtn.textContent = '수정 취소';
+      renderAll();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = todayLocalStr();
+      const dateInput = document.getElementById('dateInput');
+      const keyInput = document.getElementById('geminiKeyInput');
+      if (dateInput) dateInput.value = today;
+      if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
+
+      document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
+      dateInput?.addEventListener('change', loadSchedule);
+      document.getElementById('searchInput')?.addEventListener('input', e => {
+        state.query = e.target.value.trim();
+        renderAll();
+      });
+
+      document.getElementById('tabMeetings')?.addEventListener('click', () => {
+        state.activeTab = 'meetings';
+        document.getElementById('tabMeetings')?.classList.add('active');
+        document.getElementById('tabBroadcasts')?.classList.remove('active');
+        document.getElementById('panelMeetings')?.classList.add('active');
+        document.getElementById('panelBroadcasts')?.classList.remove('active');
+      });
+
+      document.getElementById('tabBroadcasts')?.addEventListener('click', () => {
+        state.activeTab = 'broadcasts';
+        document.getElementById('tabBroadcasts')?.classList.add('active');
+        document.getElementById('tabMeetings')?.classList.remove('active');
+        document.getElementById('panelBroadcasts')?.classList.add('active');
+        document.getElementById('panelMeetings')?.classList.remove('active');
+      });
+
+      document.getElementById('editModeBtn')?.addEventListener('click', enterEditMode);
+      document.getElementById('pinCancelBtn')?.addEventListener('click', () => {
+        document.getElementById('pinModal')?.classList.remove('open');
+      });
+      document.getElementById('pinConfirmBtn')?.addEventListener('click', confirmPin);
+      document.getElementById('pinInput')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') confirmPin();
+      });
+
+      document.getElementById('addMeetingBtn')?.addEventListener('click', () => {
+        state.data.meetings.push({
+          id: `m_${Date.now()}`,
+          date: state.date || todayLocalStr(),
+          seq: String(state.data.meetings.length + 1),
+          room: '', duration: '', time: '', vendor: '', inspector: '',
+          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
+        });
+        renderMeetings();
+        updateCounts();
+      });
+
+      document.getElementById('addBroadcastBtn')?.addEventListener('click', () => {
+        state.data.broadcasts.push({
+          id: `b_${Date.now()}`,
+          date: state.date || todayLocalStr(),
+          seq: String(state.data.broadcasts.length + 1),
+          time: '', dept: '', title: '', note: ''
+        });
+        renderBroadcasts();
+        updateCounts();
+      });
+
+      document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
+      document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
+
+      renderAll();
+      loadSchedule();
+    });
+  </script>
+</body>
+</html>
