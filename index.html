@@ -556,19 +556,23 @@
     </div>
 
     <div class="vision-box">
-      <strong>일정표 사진 / 엑셀 자동 채우기</strong>
+      <strong>일정표 파일 / 사진 자동 채우기</strong>
       <div class="vision-row">
         <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (사진 OCR 및 엑셀 구조화용)" style="width:100%; max-width:340px;" />
       </div>
       <div class="vision-row">
-        <div class="btn-pair">
-          <button id="openCameraBtn" type="button" class="small">실시간 촬영</button>
-          <button id="loadFileBtn" type="button" class="small">불러오기</button>
-        </div>
+        <button id="loadFileBtn" type="button" class="small">불러오기</button>
         <input id="scheduleImgInput" type="file" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
         <span id="pickedFileName" class="picked-file-name">선택된 파일 없음 (사진/엑셀)</span>
-        <button id="parseImgBtn" type="button" class="small primary">파일/사진으로 채우기</button>
+        <button id="parseImgBtn" type="button" class="small primary">파일 업로드</button>
+        <button id="openCameraBtn" type="button" class="small">실시간 촬영</button>
         <span id="visionStatus" style="color:var(--muted);"></span>
+      </div>
+
+      <div id="capturePreviewWrap" class="capture-preview-wrap">
+        <img id="capturePreviewImg" alt="실시간 캡처 미리보기" />
+        <span id="captureMetaText" style="color:var(--muted);"></span>
+        <button id="clearCaptureBtn" type="button" class="small danger">캡처 지우기</button>
       </div>
 
       <div id="cameraBox" class="camera-box">
@@ -577,12 +581,6 @@
           <button id="snapCameraBtn" type="button" class="small success">이 화면 캡처</button>
           <button id="closeCameraBtn" type="button" class="small danger">카메라 닫기</button>
         </div>
-      </div>
-
-      <div id="capturePreviewWrap" class="capture-preview-wrap">
-        <img id="capturePreviewImg" alt="실시간 캡처 미리보기" />
-        <span id="captureMetaText" style="color:var(--muted);"></span>
-        <button id="clearCaptureBtn" type="button" class="small danger">캡처 지우기</button>
       </div>
       <canvas id="workCanvas" style="display:none;"></canvas>
     </div>
@@ -1206,7 +1204,7 @@
       const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 1600, 0.82);
       setLiveCapturePreview(captured);
       stopCameraStream();
-      if (vStatus) vStatus.textContent = '캡처 완료 — [파일/사진으로 채우기]를 누르세요.';
+      if (vStatus) vStatus.textContent = '캡처 완료 — [파일 업로드]를 누르세요.';
     }
 
     function fileToCompressedJpeg(file, maxWidth = 1600, quality = 0.82) {
