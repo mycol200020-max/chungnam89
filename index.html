@@ -624,7 +624,7 @@
 
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -668,103 +668,4 @@
           dept: m.dept || '',
           handler: m.handler || '',
           phone: m.phone || '',
-          attendees: m.attendees || '',
-          equip: m.equip || ''
-        }));
-
-        renderAll();
-        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
-      } catch (err) {
-        vStatus.textContent = `인식 실패: ${err.message}`;
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const today = todayLocalStr();
-      document.getElementById('dateInput').value = today;
-      document.getElementById('geminiKeyInput').value = localStorage.getItem(STORAGE_KEY_API) || '';
-
-      document.getElementById('refreshBtn').addEventListener('click', loadSchedule);
-      document.getElementById('dateInput').addEventListener('change', loadSchedule);
-      document.getElementById('searchInput').addEventListener('input', e => {
-        state.query = e.target.value.trim();
-        renderAll();
-      });
-
-      document.getElementById('tabMeetings').addEventListener('click', () => {
-        state.activeTab = 'meetings';
-        document.getElementById('tabMeetings').classList.add('active');
-        document.getElementById('tabBroadcasts').classList.remove('active');
-        document.getElementById('panelMeetings').classList.add('active');
-        document.getElementById('panelBroadcasts').classList.remove('active');
-      });
-
-      document.getElementById('tabBroadcasts').addEventListener('click', () => {
-        state.activeTab = 'broadcasts';
-        document.getElementById('tabBroadcasts').classList.add('active');
-        document.getElementById('tabMeetings').classList.remove('active');
-        document.getElementById('panelBroadcasts').classList.add('active');
-        document.getElementById('panelMeetings').classList.remove('active');
-      });
-
-      const pinModal = document.getElementById('pinModal');
-      document.getElementById('editModeBtn').addEventListener('click', () => {
-        if (state.isEditing) {
-          state.isEditing = false;
-          state.pin = '';
-          document.body.classList.remove('editing');
-          document.getElementById('editModeBtn').textContent = '수정 모드';
-          renderAll();
-          return;
-        }
-        document.getElementById('pinInput').value = '';
-        pinModal.classList.add('open');
-        document.getElementById('pinInput').focus();
-      });
-
-      document.getElementById('pinCancelBtn').addEventListener('click', () => {
-        pinModal.classList.remove('open');
-      });
-
-      document.getElementById('pinConfirmBtn').addEventListener('click', () => {
-        const pinVal = document.getElementById('pinInput').value.trim();
-        if (!pinVal) return;
-        state.pin = pinVal;
-        state.isEditing = true;
-        pinModal.classList.remove('open');
-        document.body.classList.add('editing');
-        document.getElementById('editModeBtn').textContent = '수정 취소';
-        renderAll();
-      });
-
-      document.getElementById('addMeetingBtn').addEventListener('click', () => {
-        state.data.meetings.push({
-          id: `m_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.meetings.length + 1),
-          room: '', duration: '', time: '', vendor: '', inspector: '',
-          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
-        });
-        renderMeetings();
-        updateCounts();
-      });
-
-      document.getElementById('addBroadcastBtn').addEventListener('click', () => {
-        state.data.broadcasts.push({
-          id: `b_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.broadcasts.length + 1),
-          time: '', dept: '', title: '', note: ''
-        });
-        renderBroadcasts();
-        updateCounts();
-      });
-
-      document.getElementById('saveBtn').addEventListener('click', saveSchedule);
-      document.getElementById('parseImgBtn').addEventListener('click', parseScheduleImage);
-
-      loadSchedule();
-    });
-  </script>
-</body>
-</html>
+          attendees: m.attend
