@@ -236,12 +236,34 @@
       padding: 18px;
       width: 100%;
       max-width: 340px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.25);
     }
-    .modal h3 { margin: 0 0 8px; font-size: 16px; }
-    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
-    .modal input { width: 100%; margin-bottom: 12px; font-size: 15px; letter-spacing: 2px; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    .vision-box {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    body.editing .vision-box { display: block; }
+    .vision-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -249,34 +271,43 @@
     <div class="header-top">
       <h1>전관방송 · 주요회의 통합상황판</h1>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button id="btnEditToggle" class="small">수정 모드</button>
-        <button id="btnSaveAll" class="small success edit-only">시트 저장</button>
-        <button id="btnUrlConfig" class="small">URL 설정</button>
+        <button id="editModeBtn" type="button" class="small">수정 모드</button>
+        <button id="saveBtn" type="button" class="small success edit-only">저장</button>
       </div>
     </div>
     <div class="header-controls">
-      <label style="font-size:12px;">기준일</label>
-      <input type="date" id="dateInput" />
-      <button id="btnToday" class="small">오늘</button>
-      <button id="btnRefresh" class="small primary">새로고침</button>
+      <label for="dateInput" style="font-size:12px;">기준일</label>
+      <input id="dateInput" type="date" />
+      <button id="refreshBtn" type="button" class="small primary">조회</button>
+      <input id="searchInput" type="search" placeholder="검색(회의명, 부서, 장소, 방송내용)" style="flex:1; min-width:180px;" />
     </div>
   </header>
 
   <div class="container">
     <div class="status-bar">
-      <div id="statusText">준비 중...</div>
-      <div id="updatedText"></div>
+      <div id="statusText">불러오는 중...</div>
+      <div id="countText"></div>
+    </div>
+
+    <div class="vision-box">
+      <strong>일정표 사진 자동 인식 (Gemini Vision)</strong>
+      <div class="vision-row">
+        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="min-width:210px;" />
+        <input id="scheduleImgInput" type="file" accept="image/*" />
+        <button id="parseImgBtn" type="button" class="small primary">사진으로 채우기</button>
+        <span id="visionStatus" style="color:var(--muted);"></span>
+      </div>
     </div>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="meetings">주요 회의 (<span id="countMeetings">0</span>)</button>
-      <button class="tab-btn" data-tab="broadcasts">전관방송 (<span id="countBroadcasts">0</span>)</button>
+      <button id="tabMeetings" type="button" class="tab-btn active">주요 회의(행사)일정</button>
+      <button id="tabBroadcasts" type="button" class="tab-btn">전관방송</button>
     </div>
 
-    <section id="panel-meetings" class="panel active">
+    <section id="panelMeetings" class="panel active">
       <div class="panel-head">
-        <div class="panel-title">주요 회의 현황</div>
-        <button id="btnAddMeeting" class="small primary edit-only">+ 회의 행 추가</button>
+        <div class="panel-title">주요 회의(행사)일정</div>
+        <button id="addMeetingBtn" type="button" class="small edit-only">+ 회의 행 추가</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -287,16 +318,15 @@
               <th>회의장소</th>
               <th>회의시간</th>
               <th>시작시각</th>
-              <th>점심시간</th>
-              <th class="col-narrow">유지보수업체</th>
-              <th class="col-narrow">점검자</th>
+              <th>유지보수업체</th>
+              <th>점검자</th>
               <th class="col-title">회의제목</th>
               <th class="col-dept">주관부서</th>
-              <th>취급자</th>
+              <th>담당자</th>
               <th>행정전화</th>
               <th>참석인원</th>
               <th>영상음향지원</th>
-              <th class="edit-only-cell">삭제</th>
+              <th class="col-narrow edit-only-cell">삭제</th>
             </tr>
           </thead>
           <tbody id="meetingsBody"></tbody>
@@ -304,10 +334,10 @@
       </div>
     </section>
 
-    <section id="panel-broadcasts" class="panel">
+    <section id="panelBroadcasts" class="panel">
       <div class="panel-head">
-        <div class="panel-title">전관방송 현황</div>
-        <button id="btnAddBroadcast" class="small primary edit-only">+ 방송 행 추가</button>
+        <div class="panel-title">전관방송</div>
+        <button id="addBroadcastBtn" type="button" class="small edit-only">+ 방송 행 추가</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -319,7 +349,7 @@
               <th class="col-dept">요청부서</th>
               <th class="col-bcast-title">방송내용</th>
               <th>비고</th>
-              <th class="edit-only-cell">삭제</th>
+              <th class="col-narrow edit-only-cell">삭제</th>
             </tr>
           </thead>
           <tbody id="broadcastsBody"></tbody>
@@ -330,312 +360,411 @@
 
   <div id="pinModal" class="modal-backdrop">
     <div class="modal">
-      <h3>수정 모드 PIN 입력</h3>
-      <p>시트 데이터를 수정·저장하려면 PIN 번호를 입력하세요.</p>
-      <input type="password" id="pinInput" maxlength="10" placeholder="PIN 입력" />
+      <h2>수정 모드 PIN 입력</h2>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN 번호" style="width:100%;" />
       <div class="modal-actions">
-        <button id="btnPinCancel" class="small">취소</button>
-        <button id="btnPinConfirm" class="small primary">확인</button>
+        <button id="pinCancelBtn" type="button" class="small">취소</button>
+        <button id="pinConfirmBtn" type="button" class="small primary">확인</button>
       </div>
     </div>
   </div>
-<script>
-    const DEFAULT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzOh6d_RC9IBfnqugF9wWwcfbGi5RR2Xy-LRBHmw2G8o-yqujpmKDQz2S749ulg66SM/exec';
-    const STORAGE_URL_KEY = 'STATUS_BOARD_EXEC_URL_V6';
 
-    let state = {
+  <script>
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
+    const STORAGE_KEY_API = 'GEMINI_VISION_API_KEY';
+
+    const state = {
       date: '',
       isEditing: false,
       pin: '',
-      meetings: [],
-      broadcasts: []
+      activeTab: 'meetings',
+      query: '',
+      data: { broadcasts: [], meetings: [] }
     };
 
-    function getExecUrl() {
-      const saved = localStorage.getItem(STORAGE_URL_KEY);
-      if (saved && saved.startsWith('http')) return saved.trim();
-      return DEFAULT_EXEC_URL.trim();
-    }
-
-    function setExecUrl(url) {
-      localStorage.setItem(STORAGE_URL_KEY, (url || '').trim());
-    }
-
-    function formatTodayKst() {
+    function todayLocalStr() {
       const now = new Date();
-      const kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
-      const y = kst.getFullYear();
-      const m = String(kst.getMonth() + 1).padStart(2, '0');
-      const d = String(kst.getDate()).padStart(2, '0');
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
     }
 
-    function isVipAttendees(text) {
-      const s = String(text || '');
-      return /도지사|부지사|VIP/i.test(s);
+    function isVipRow(m) {
+      const text = `${m.attendees || ''} ${m.title || ''} ${m.dept || ''}`;
+      return text.includes('지사') || text.includes('부지사') || text.includes('VIP');
     }
 
-    function setStatus(text, type) {
+    function matchesQuery(obj) {
+      if (!state.query) return true;
+      const q = state.query.toLowerCase();
+      return Object.values(obj).some(v => String(v || '').toLowerCase().includes(q));
+    }
+
+    function setStatus(msg, type) {
       const el = document.getElementById('statusText');
-      el.textContent = text;
-      el.className = type === 'err' ? 'msg-err' : (type === 'ok' ? 'msg-ok' : '');
+      el.textContent = msg;
+      el.className = type === 'ok' ? 'msg-ok' : (type === 'err' ? 'msg-err' : '');
     }
 
-    function escapeHtml(v) {
-      return String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function updateCounts() {
+      const mCnt = state.data.meetings.length;
+      const bCnt = state.data.broadcasts.length;
+      document.getElementById('countText').textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
     }
 
-    async function loadSchedule(targetDate) {
-      const url = getExecUrl();
-      if (!url || !url.startsWith('http')) {
-        setStatus('상단 "URL 설정"을 눌러 /exec 웹 앱 주소를 먼저 입력하세요.', 'err');
-        return;
-      }
-      const dateStr = targetDate || document.getElementById('dateInput').value || formatTodayKst();
-      state.date = dateStr;
-      document.getElementById('dateInput').value = dateStr;
-      setStatus(`${dateStr} 일정 불러오는 중...`);
+    function renderMeetings() {
+      const tbody = document.getElementById('meetingsBody');
+      tbody.innerHTML = '';
+      state.data.meetings.forEach((m, idx) => {
+        if (!state.isEditing && !matchesQuery(m)) return;
+        const tr = document.createElement('tr');
+        if (isVipRow(m)) tr.className = 'vip-row';
 
+        if (!state.isEditing) {
+          const vipBadge = isVipRow(m) ? '<span class="vip-badge">VIP</span>' : '';
+          tr.innerHTML = `
+            <td class="col-date">${m.date || state.date}</td>
+            <td class="col-narrow">${m.seq || (idx + 1)}</td>
+            <td>${m.room || ''}</td>
+            <td>${m.duration || ''}</td>
+            <td>${m.time || ''}</td>
+            <td>${m.vendor || ''}</td>
+            <td>${m.inspector || ''}</td>
+            <td class="col-title">${m.title || ''}${vipBadge}</td>
+            <td class="col-dept">${m.dept || ''}</td>
+            <td>${m.handler || ''}</td>
+            <td>${m.phone || ''}</td>
+            <td>${m.attendees || ''}</td>
+            <td>${m.equip || ''}</td>
+          `;
+        } else {
+          const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
+          fields.forEach(f => {
+            const td = document.createElement('td');
+            if (f === 'title') td.className = 'col-title';
+            if (f === 'dept') td.className = 'col-dept';
+            const inp = document.createElement('input');
+            inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
+            inp.addEventListener('input', e => { state.data.meetings[idx][f] = e.target.value; });
+            td.appendChild(inp);
+            tr.appendChild(td);
+          });
+          const delTd = document.createElement('td');
+          delTd.className = 'col-narrow edit-only-cell';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'small danger';
+          delBtn.textContent = 'X';
+          delBtn.addEventListener('click', () => {
+            state.data.meetings.splice(idx, 1);
+            renderMeetings();
+            updateCounts();
+          });
+          delTd.appendChild(delBtn);
+          tr.appendChild(delTd);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderBroadcasts() {
+      const tbody = document.getElementById('broadcastsBody');
+      tbody.innerHTML = '';
+      state.data.broadcasts.forEach((b, idx) => {
+        if (!state.isEditing && !matchesQuery(b)) return;
+        const tr = document.createElement('tr');
+        if (!state.isEditing) {
+          tr.innerHTML = `
+            <td class="col-date">${b.date || state.date}</td>
+            <td class="col-narrow">${b.seq || (idx + 1)}</td>
+            <td>${b.time || ''}</td>
+            <td class="col-dept">${b.dept || ''}</td>
+            <td class="col-bcast-title">${b.title || ''}</td>
+            <td>${b.note || ''}</td>
+          `;
+        } else {
+          const fields = ['date', 'seq', 'time', 'dept', 'title', 'note'];
+          fields.forEach(f => {
+            const td = document.createElement('td');
+            if (f === 'dept') td.className = 'col-dept';
+            if (f === 'title') td.className = 'col-bcast-title';
+            const inp = document.createElement('input');
+            inp.value = f === 'date' ? (b.date || state.date) : (b[f] || '');
+            inp.addEventListener('input', e => { state.data.broadcasts[idx][f] = e.target.value; });
+            td.appendChild(inp);
+            tr.appendChild(td);
+          });
+          const delTd = document.createElement('td');
+          delTd.className = 'col-narrow edit-only-cell';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'small danger';
+          delBtn.textContent = 'X';
+          delBtn.addEventListener('click', () => {
+            state.data.broadcasts.splice(idx, 1);
+            renderBroadcasts();
+            updateCounts();
+          });
+          delTd.appendChild(delBtn);
+          tr.appendChild(delTd);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      renderMeetings();
+      renderBroadcasts();
+      updateCounts();
+    }
+
+    async function loadSchedule() {
+      const targetDate = document.getElementById('dateInput').value || todayLocalStr();
+      state.date = targetDate;
+      setStatus(`${targetDate} 일정 조회 중...`);
       try {
-        const res = await fetch(`${url}?date=${encodeURIComponent(dateStr)}`, { method: 'GET' });
+        const res = await fetch(`${WEB_APP_URL}?date=${encodeURIComponent(targetDate)}`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '조회 실패');
-
-        state.meetings = (json.data && json.data.meetings) || [];
-        state.broadcasts = (json.data && json.data.broadcasts) || [];
+        state.data.meetings = json.data?.meetings || [];
+        state.data.broadcasts = json.data?.broadcasts || [];
         renderAll();
-        setStatus(`${dateStr} 일정 조회 완료`, 'ok');
-        document.getElementById('updatedText').textContent =
-          json.data && json.data.updatedAt ? `동기화: ${new Date(json.data.updatedAt).toLocaleTimeString('ko-KR')}` : '';
+        setStatus(`${targetDate} 기준 조회 완료`, 'ok');
       } catch (err) {
         setStatus(`조회 오류: ${err.message}`, 'err');
       }
     }
 
-    function renderAll() {
-      document.getElementById('countMeetings').textContent = state.meetings.length;
-      document.getElementById('countBroadcasts').textContent = state.broadcasts.length;
-      renderMeetings();
-      renderBroadcasts();
-    }
-
-    function renderMeetings() {
-      const tbody = document.getElementById('meetingsBody');
-      if (!state.meetings.length) {
-        tbody.innerHTML = `<tr><td colspan="${state.isEditing ? 15 : 14}" style="text-align:center; color:#64748b; padding:16px;">등록된 주요 회의가 없습니다.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = state.meetings.map((m, idx) => {
-        const vip = isVipAttendees(m.attendees);
-        const vipTag = vip ? '<span class="vip-badge">VIP</span>' : '';
-        if (!state.isEditing) {
-          return `
-            <tr class="${vip ? 'vip-row' : ''}">
-              <td class="col-date">${escapeHtml(m.date || state.date)}</td>
-              <td class="col-narrow">${escapeHtml(m.seq || idx + 1)}</td>
-              <td>${escapeHtml(m.room)}</td>
-              <td>${escapeHtml(m.duration)}</td>
-              <td>${escapeHtml(m.time)}</td>
-              <td>${escapeHtml(m.lunch)}</td>
-              <td class="col-narrow">${escapeHtml(m.vendor)}</td>
-              <td class="col-narrow">${escapeHtml(m.inspector)}</td>
-              <td class="col-title">${escapeHtml(m.title)}</td>
-              <td class="col-dept">${escapeHtml(m.dept)}</td>
-              <td>${escapeHtml(m.handler)}</td>
-              <td>${escapeHtml(m.phone)}</td>
-              <td>${escapeHtml(m.attendees)}${vipTag}</td>
-              <td>${escapeHtml(m.equip)}</td>
-            </tr>
-          `;
-        }
-        return `
-          <tr class="${vip ? 'vip-row' : ''}">
-            <td class="col-date"><input value="${escapeHtml(m.date || state.date)}" onchange="updateMeeting(${idx}, 'date', this.value)" /></td>
-            <td class="col-narrow"><input value="${escapeHtml(m.seq || idx + 1)}" onchange="updateMeeting(${idx}, 'seq', this.value)" /></td>
-            <td><input value="${escapeHtml(m.room)}" onchange="updateMeeting(${idx}, 'room', this.value)" /></td>
-            <td><input value="${escapeHtml(m.duration)}" onchange="updateMeeting(${idx}, 'duration', this.value)" /></td>
-            <td><input value="${escapeHtml(m.time)}" placeholder="HH:MM" onchange="updateMeeting(${idx}, 'time', this.value)" /></td>
-            <td><input value="${escapeHtml(m.lunch)}" onchange="updateMeeting(${idx}, 'lunch', this.value)" /></td>
-            <td class="col-narrow"><input value="${escapeHtml(m.vendor)}" onchange="updateMeeting(${idx}, 'vendor', this.value)" /></td>
-            <td class="col-narrow"><input value="${escapeHtml(m.inspector)}" onchange="updateMeeting(${idx}, 'inspector', this.value)" /></td>
-            <td class="col-title"><input value="${escapeHtml(m.title)}" onchange="updateMeeting(${idx}, 'title', this.value)" /></td>
-            <td class="col-dept"><input value="${escapeHtml(m.dept)}" onchange="updateMeeting(${idx}, 'dept', this.value)" /></td>
-            <td><input value="${escapeHtml(m.handler)}" onchange="updateMeeting(${idx}, 'handler', this.value)" /></td>
-            <td><input value="${escapeHtml(m.phone)}" onchange="updateMeeting(${idx}, 'phone', this.value)" /></td>
-            <td><input value="${escapeHtml(m.attendees)}" oninput="updateMeeting(${idx}, 'attendees', this.value, true)" /></td>
-            <td><input value="${escapeHtml(m.equip)}" onchange="updateMeeting(${idx}, 'equip', this.value)" /></td>
-            <td class="edit-only-cell"><button class="small danger" onclick="deleteMeeting(${idx})">삭제</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderBroadcasts() {
-      const tbody = document.getElementById('broadcastsBody');
-      if (!state.broadcasts.length) {
-        tbody.innerHTML = `<tr><td colspan="${state.isEditing ? 7 : 6}" style="text-align:center; color:#64748b; padding:16px;">등록된 전관방송이 없습니다.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = state.broadcasts.map((b, idx) => {
-        if (!state.isEditing) {
-          return `
-            <tr>
-              <td class="col-date">${escapeHtml(b.date || state.date)}</td>
-              <td class="col-narrow">${escapeHtml(b.seq || idx + 1)}</td>
-              <td>${escapeHtml(b.time)}</td>
-              <td class="col-dept">${escapeHtml(b.dept)}</td>
-              <td class="col-bcast-title">${escapeHtml(b.title)}</td>
-              <td>${escapeHtml(b.note)}</td>
-            </tr>
-          `;
-        }
-        return `
-          <tr>
-            <td class="col-date"><input value="${escapeHtml(b.date || state.date)}" onchange="updateBroadcast(${idx}, 'date', this.value)" /></td>
-            <td class="col-narrow"><input value="${escapeHtml(b.seq || idx + 1)}" onchange="updateBroadcast(${idx}, 'seq', this.value)" /></td>
-            <td><input value="${escapeHtml(b.time)}" placeholder="HH:MM" onchange="updateBroadcast(${idx}, 'time', this.value)" /></td>
-            <td class="col-dept"><input value="${escapeHtml(b.dept)}" onchange="updateBroadcast(${idx}, 'dept', this.value)" /></td>
-            <td class="col-bcast-title"><input value="${escapeHtml(b.title)}" onchange="updateBroadcast(${idx}, 'title', this.value)" /></td>
-            <td><input value="${escapeHtml(b.note)}" onchange="updateBroadcast(${idx}, 'note', this.value)" /></td>
-            <td class="edit-only-cell"><button class="small danger" onclick="deleteBroadcast(${idx})">삭제</button></td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    window.updateMeeting = function(idx, key, val, rerender) {
-      if (!state.meetings[idx]) return;
-      state.meetings[idx][key] = val;
-      if (rerender) renderMeetings();
-    };
-
-    window.deleteMeeting = function(idx) {
-      state.meetings.splice(idx, 1);
-      renderAll();
-    };
-
-    window.updateBroadcast = function(idx, key, val) {
-      if (!state.broadcasts[idx]) return;
-      state.broadcasts[idx][key] = val;
-    };
-
-    window.deleteBroadcast = function(idx) {
-      state.broadcasts.splice(idx, 1);
-      renderAll();
-    };
-
-    document.getElementById('btnAddMeeting').addEventListener('click', () => {
-      state.meetings.push({
-        date: state.date,
-        seq: state.meetings.length + 1,
-        room: '', duration: '', time: '', lunch: '', vendor: '',
-        inspector: '', title: '', dept: '', handler: '', phone: '',
-        attendees: '', equip: ''
-      });
-      renderAll();
-    });
-
-    document.getElementById('btnAddBroadcast').addEventListener('click', () => {
-      state.broadcasts.push({
-        date: state.date,
-        seq: state.broadcasts.length + 1,
-        time: '', dept: '', title: '', note: ''
-      });
-      renderAll();
-    });
-
-    function setEditingMode(active, pin) {
-      state.isEditing = active;
-      state.pin = active ? pin : '';
-      document.body.classList.toggle('editing', active);
-      document.getElementById('btnEditToggle').textContent = active ? '수정 종료' : '수정 모드';
-      renderAll();
-    }
-
-    document.getElementById('btnEditToggle').addEventListener('click', () => {
-      if (state.isEditing) {
-        setEditingMode(false, '');
-        return;
-      }
-      document.getElementById('pinInput').value = '';
-      document.getElementById('pinModal').classList.add('open');
-      document.getElementById('pinInput').focus();
-    });
-
-    document.getElementById('btnPinCancel').addEventListener('click', () => {
-      document.getElementById('pinModal').classList.remove('open');
-    });
-
-    document.getElementById('btnPinConfirm').addEventListener('click', () => {
-      const pin = document.getElementById('pinInput').value.trim();
-      if (!pin) return;
-      document.getElementById('pinModal').classList.remove('open');
-      setEditingMode(true, pin);
-      setStatus('수정 모드가 켜졌습니다. 변경 후 "시트 저장"을 누르세요.');
-    });
-
-    document.getElementById('btnSaveAll').addEventListener('click', async () => {
-      const url = getExecUrl();
-      if (!url || !url.startsWith('http')) {
-        setStatus('웹 앱 URL이 설정되지 않았습니다.', 'err');
-        return;
-      }
-      const dateStr = document.getElementById('dateInput').value || state.date || formatTodayKst();
-      setStatus(`${dateStr} 데이터 시트에 저장 중...`);
-
+    async function saveSchedule() {
+      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
+      setStatus(`${targetDate} 저장 중...`);
       try {
-        const res = await fetch(url, {
+        const res = await fetch(WEB_APP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'saveByDate',
             pin: state.pin,
-            date: dateStr,
-            meetings: state.meetings,
-            broadcasts: state.broadcasts
+            date: targetDate,
+            broadcasts: state.data.broadcasts,
+            meetings: state.data.meetings
           })
         });
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '저장 실패');
-
-        setEditingMode(false, '');
-        await loadSchedule(dateStr);
-        setStatus(json.message || `${dateStr} 저장 완료`, 'ok');
+        setStatus(json.message || `${targetDate} 저장 완료`, 'ok');
+        state.isEditing = false;
+        document.body.classList.remove('editing');
+        document.getElementById('editModeBtn').textContent = '수정 모드';
+        await loadSchedule();
       } catch (err) {
         setStatus(`저장 오류: ${err.message}`, 'err');
       }
-    });
+    }
 
-    document.getElementById('btnUrlConfig').addEventListener('click', () => {
-      const current = getExecUrl();
-      const next = prompt('Apps Script 웹 앱 URL(/exec)을 입력하세요:', current);
-      if (next !== null) {
-        setExecUrl(next);
-        loadSchedule(document.getElementById('dateInput').value || formatTodayKst());
-      }
-    });
-
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
       });
+    }
+
+    async function parseScheduleImage() {
+      const apiKey = document.getElementById('geminiKeyInput').value.trim();
+      const fileInput = document.getElementById('scheduleImgInput');
+      const file = fileInput.files && fileInput.files[0];
+      const vStatus = document.getElementById('visionStatus');
+
+      if (!apiKey) {
+        vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
+        return;
+      }
+      if (!file) {
+        vStatus.textContent = '일정표 사진을 선택하세요.';
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_API, apiKey);
+      vStatus.textContent = '사진 분석 중...';
+
+      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
+      const base64Data = await fileToBase64(file);
+
+      const prompt = `
+이미지는 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표입니다.
+마크다운 코드블록 없이 순수 JSON만 반환하세요.
+
+{
+  "broadcasts": [
+    { "seq": "1", "time": "11:30", "dept": "요청부서", "title": "방송내용", "note": "비고" }
+  ],
+  "meetings": [
+    {
+      "seq": "1",
+      "room": "회의장소",
+      "duration": "08:00 - 18:00",
+      "time": "10:00",
+      "vendor": "유지보수업체",
+      "inspector": "점검자",
+      "title": "회의제목",
+      "dept": "주관부서",
+      "handler": "담당자",
+      "phone": "행정전화",
+      "attendees": "참석인원",
+      "equip": "영상음향지원",
+      "date": "${targetDate}"
+    }
+  ]
+}
+시각은 HH:mm(24시간제)로 맞추고, 없는 항목은 빈 문자열("")로 채우세요.
+`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: file.type || 'image/jpeg', data: base64Data } }
+                ]
+              }]
+            })
+          }
+        );
+        const raw = await res.json();
+        if (raw.error) throw new Error(raw.error.message || 'Gemini API 오류');
+
+        const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleanJson = text.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleanJson);
+
+        state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
+          id: `b_${i + 1}`,
+          date: targetDate,
+          seq: b.seq || String(i + 1),
+          time: b.time || '',
+          dept: b.dept || '',
+          title: b.title || '',
+          note: b.note || ''
+        }));
+
+        state.data.meetings = (parsed.meetings || []).map((m, i) => ({
+          id: `m_${i + 1}`,
+          date: targetDate,
+          seq: m.seq || String(i + 1),
+          room: m.room || '',
+          duration: m.duration || '',
+          time: m.time || '',
+          vendor: m.vendor || '',
+          inspector: m.inspector || '',
+          title: m.title || '',
+          dept: m.dept || '',
+          handler: m.handler || '',
+          phone: m.phone || '',
+          attendees: m.attendees || '',
+          equip: m.equip || ''
+        }));
+
+        renderAll();
+        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
+      } catch (err) {
+        vStatus.textContent = `인식 실패: ${err.message}`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = todayLocalStr();
+      document.getElementById('dateInput').value = today;
+      document.getElementById('geminiKeyInput').value = localStorage.getItem(STORAGE_KEY_API) || '';
+
+      document.getElementById('refreshBtn').addEventListener('click', loadSchedule);
+      document.getElementById('dateInput').addEventListener('change', loadSchedule);
+      document.getElementById('searchInput').addEventListener('input', e => {
+        state.query = e.target.value.trim();
+        renderAll();
+      });
+
+      document.getElementById('tabMeetings').addEventListener('click', () => {
+        state.activeTab = 'meetings';
+        document.getElementById('tabMeetings').classList.add('active');
+        document.getElementById('tabBroadcasts').classList.remove('active');
+        document.getElementById('panelMeetings').classList.add('active');
+        document.getElementById('panelBroadcasts').classList.remove('active');
+      });
+
+      document.getElementById('tabBroadcasts').addEventListener('click', () => {
+        state.activeTab = 'broadcasts';
+        document.getElementById('tabBroadcasts').classList.add('active');
+        document.getElementById('tabMeetings').classList.remove('active');
+        document.getElementById('panelBroadcasts').classList.add('active');
+        document.getElementById('panelMeetings').classList.remove('active');
+      });
+
+      const pinModal = document.getElementById('pinModal');
+      document.getElementById('editModeBtn').addEventListener('click', () => {
+        if (state.isEditing) {
+          state.isEditing = false;
+          state.pin = '';
+          document.body.classList.remove('editing');
+          document.getElementById('editModeBtn').textContent = '수정 모드';
+          renderAll();
+          return;
+        }
+        document.getElementById('pinInput').value = '';
+        pinModal.classList.add('open');
+        document.getElementById('pinInput').focus();
+      });
+
+      document.getElementById('pinCancelBtn').addEventListener('click', () => {
+        pinModal.classList.remove('open');
+      });
+
+      document.getElementById('pinConfirmBtn').addEventListener('click', () => {
+        const pinVal = document.getElementById('pinInput').value.trim();
+        if (!pinVal) return;
+        state.pin = pinVal;
+        state.isEditing = true;
+        pinModal.classList.remove('open');
+        document.body.classList.add('editing');
+        document.getElementById('editModeBtn').textContent = '수정 취소';
+        renderAll();
+      });
+
+      document.getElementById('addMeetingBtn').addEventListener('click', () => {
+        state.data.meetings.push({
+          id: `m_${Date.now()}`,
+          date: state.date || todayLocalStr(),
+          seq: String(state.data.meetings.length + 1),
+          room: '', duration: '', time: '', vendor: '', inspector: '',
+          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
+        });
+        renderMeetings();
+        updateCounts();
+      });
+
+      document.getElementById('addBroadcastBtn').addEventListener('click', () => {
+        state.data.broadcasts.push({
+          id: `b_${Date.now()}`,
+          date: state.date || todayLocalStr(),
+          seq: String(state.data.broadcasts.length + 1),
+          time: '', dept: '', title: '', note: ''
+        });
+        renderBroadcasts();
+        updateCounts();
+      });
+
+      document.getElementById('saveBtn').addEventListener('click', saveSchedule);
+      document.getElementById('parseImgBtn').addEventListener('click', parseScheduleImage);
+
+      loadSchedule();
     });
-
-    document.getElementById('btnToday').addEventListener('click', () => loadSchedule(formatTodayKst()));
-    document.getElementById('btnRefresh').addEventListener('click', () => loadSchedule(document.getElementById('dateInput').value));
-    document.getElementById('dateInput').addEventListener('change', e => loadSchedule(e.target.value));
-
-    document.getElementById('dateInput').value = formatTodayKst();
-    loadSchedule(formatTodayKst());
   </script>
 </body>
 </html>
