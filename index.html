@@ -516,7 +516,7 @@
 
     function isVipRow(m) {
       const text = `${m.attendees || ''} ${m.title || ''} ${m.dept || ''}`;
-      return text.includes('지사') || text.includes('부지사') || text.includes('VIP');
+      return text.includes('지사') || text.includes('부지사') || text.includes('실장') || text.includes('VIP');
     }
 
     function isIptvRow(b) {
