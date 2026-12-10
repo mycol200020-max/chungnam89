@@ -22,6 +22,8 @@
       --council-border: #16a34a;
       --briefing-bg: #fce7f3;
       --briefing-border: #ec4899;
+      --nosound-bg: #e5e7eb;
+      --nosound-border: #9ca3af;
       --today-bg: #e0f2fe;
       --today-border: #0284c7;
       --danger: #b91c1c;
@@ -279,6 +281,21 @@
     .briefing-badge {
       display: inline-block;
       background: #db2777;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.no-sound-row td {
+      background: var(--nosound-bg) !important;
+      border-top-color: var(--nosound-border) !important;
+      border-bottom-color: var(--nosound-border) !important;
+    }
+    .no-sound-badge {
+      display: inline-block;
+      background: #4b5563;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -739,9 +756,14 @@
       return /브리핑\s*룸/i.test(String(m.room || ''));
     }
 
+    function isNoSoundRow(m) {
+      return /음향\s*지원\s*없음/.test(String(m.equip || ''));
+    }
+
     function getMeetingRowClass(m) {
       if (isCouncilRow(m)) return 'council-row';
       if (isBriefingRoomRow(m)) return 'briefing-row';
+      if (isNoSoundRow(m)) return 'no-sound-row';
       if (isVipRow(m)) return 'vip-row';
       return '';
     }
@@ -780,12 +802,14 @@
         const tr = document.createElement('tr');
         const council = isCouncilRow(m);
         const briefing = !council && isBriefingRoomRow(m);
-        const vip = !council && !briefing && isVipRow(m);
+        const noSound = !council && !briefing && isNoSoundRow(m);
+        const vip = !council && !briefing && !noSound && isVipRow(m);
         tr.className = getMeetingRowClass(m);
 
         if (!state.isEditing) {
           const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
           const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
+          const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
@@ -795,7 +819,7 @@
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${vipBadge}</td>
+            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
