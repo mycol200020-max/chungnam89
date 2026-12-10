@@ -264,6 +264,21 @@
       flex-wrap: wrap;
       margin-top: 6px;
     }
+    .url-box {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .url-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -284,6 +299,15 @@
   </header>
 
   <div class="container">
+    <div class="url-box">
+      <strong>Apps Script 웹앱 URL</strong>
+      <div class="url-row">
+        <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px;" />
+        <button id="saveUrlBtn" type="button" class="small primary">URL 저장</button>
+        <button id="resetUrlBtn" type="button" class="small">기본값</button>
+      </div>
+    </div>
+
     <div class="status-bar">
       <div id="statusText">불러오는 중...</div>
       <div id="countText"></div>
@@ -370,7 +394,8 @@
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
+    const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
+    const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_API = 'GEMINI_VISION_API_KEY';
 
     const state = {
@@ -381,6 +406,13 @@
       query: '',
       data: { broadcasts: [], meetings: [] }
     };
+
+    function getWebAppUrl() {
+      const inp = document.getElementById('webAppUrlInput');
+      const fromInput = inp ? inp.value.trim() : '';
+      if (fromInput) return fromInput;
+      return (localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL).trim();
+    }
 
     function todayLocalStr() {
       const now = new Date();
@@ -524,6 +556,11 @@
     }
 
     async function loadSchedule() {
+      const webAppUrl = getWebAppUrl();
+      if (!webAppUrl) {
+        setStatus('Apps Script 웹앱 URL을 입력하세요.', 'err');
+        return;
+      }
       const targetDate = document.getElementById('dateInput').value || todayLocalStr();
       state.date = targetDate;
       setStatus(`${targetDate} 일정 조회 중...`);
@@ -532,7 +569,7 @@
       const timer = setTimeout(() => controller.abort(), 8000);
 
       try {
-        const url = `${WEB_APP_URL}?action=getByDate&date=${encodeURIComponent(targetDate)}&_cb=${Date.now()}`;
+        const url = `${webAppUrl}?action=getByDate&date=${encodeURIComponent(targetDate)}&_cb=${Date.now()}`;
         const res = await fetch(url, {
           signal: controller.signal,
           cache: 'no-store'
@@ -556,6 +593,11 @@
     }
 
     async function saveSchedule() {
+      const webAppUrl = getWebAppUrl();
+      if (!webAppUrl) {
+        setStatus('Apps Script 웹앱 URL을 입력하세요.', 'err');
+        return;
+      }
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
       setStatus(`${targetDate} 저장 중...`);
 
@@ -563,7 +605,7 @@
       const timer = setTimeout(() => controller.abort(), 8000);
 
       try {
-        const res = await fetch(WEB_APP_URL, {
+        const res = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           signal: controller.signal,
@@ -746,8 +788,29 @@
       const today = todayLocalStr();
       const dateInput = document.getElementById('dateInput');
       const keyInput = document.getElementById('geminiKeyInput');
+      const urlInput = document.getElementById('webAppUrlInput');
+
       if (dateInput) dateInput.value = today;
       if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
+      if (urlInput) urlInput.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
+
+      document.getElementById('saveUrlBtn')?.addEventListener('click', () => {
+        const val = (urlInput ? urlInput.value : '').trim();
+        if (!val) {
+          setStatus('저장할 URL을 입력하세요.', 'err');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY_URL, val);
+        setStatus('웹앱 URL이 브라우저에 저장되었습니다.', 'ok');
+        loadSchedule();
+      });
+
+      document.getElementById('resetUrlBtn')?.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY_URL);
+        if (urlInput) urlInput.value = DEFAULT_WEB_APP_URL;
+        setStatus('기본 웹앱 URL로 복원되었습니다.', 'ok');
+        loadSchedule();
+      });
 
       document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
       dateInput?.addEventListener('change', loadSchedule);
