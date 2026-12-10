@@ -20,6 +20,8 @@
       --iptv-border: #22c55e;
       --council-bg: #dcfce7;
       --council-border: #16a34a;
+      --briefing-bg: #fce7f3;
+      --briefing-border: #ec4899;
       --today-bg: #e0f2fe;
       --today-border: #0284c7;
       --danger: #b91c1c;
@@ -255,13 +257,28 @@
       margin-left: 4px;
     }
     tr.council-row td {
-      background: var(--council-bg);
-      border-top-color: var(--council-border);
-      border-bottom-color: var(--council-border);
+      background: var(--council-bg) !important;
+      border-top-color: var(--council-border) !important;
+      border-bottom-color: var(--council-border) !important;
     }
     .council-badge {
       display: inline-block;
       background: #15803d;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.briefing-row td {
+      background: var(--briefing-bg) !important;
+      border-top-color: var(--briefing-border) !important;
+      border-bottom-color: var(--briefing-border) !important;
+    }
+    .briefing-badge {
+      display: inline-block;
+      background: #db2777;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -715,7 +732,18 @@
 
     function isCouncilRow(m) {
       const text = `${m.seq || ''} ${m.room || ''} ${m.title || ''} ${m.dept || ''} ${m.equip || ''}`;
-      return /[\u2460-\u2473\u3251-\u325F\u32B1-\u32BF]/.test(text) || /의회/.test(`${m.room || ''} ${m.title || ''}`);
+      return /[\u2460-\u2473\u3251-\u325F\u32B1-\u32BF]/.test(text);
+    }
+
+    function isBriefingRoomRow(m) {
+      return /브리핑\s*룸/i.test(String(m.room || ''));
+    }
+
+    function getMeetingRowClass(m) {
+      if (isCouncilRow(m)) return 'council-row';
+      if (isBriefingRoomRow(m)) return 'briefing-row';
+      if (isVipRow(m)) return 'vip-row';
+      return '';
     }
 
     function isIptvRow(b) {
@@ -751,15 +779,14 @@
         if (!state.isEditing && !matchesQuery(m)) return;
         const tr = document.createElement('tr');
         const council = isCouncilRow(m);
-        if (council) {
-          tr.className = 'council-row';
-        } else if (isVipRow(m)) {
-          tr.className = 'vip-row';
-        }
+        const briefing = !council && isBriefingRoomRow(m);
+        const vip = !council && !briefing && isVipRow(m);
+        tr.className = getMeetingRowClass(m);
 
         if (!state.isEditing) {
-          const vipBadge = (!council && isVipRow(m)) ? '<span class="vip-badge">VIP</span>' : '';
           const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
+          const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
+          const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
@@ -768,7 +795,7 @@
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${councilBadge}${vipBadge}</td>
+            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${vipBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
@@ -785,8 +812,7 @@
             inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
             inp.addEventListener('input', e => {
               state.data.meetings[idx][f] = e.target.value;
-              const nextCouncil = isCouncilRow(state.data.meetings[idx]);
-              tr.className = nextCouncil ? 'council-row' : (isVipRow(state.data.meetings[idx]) ? 'vip-row' : '');
+              tr.className = getMeetingRowClass(state.data.meetings[idx]);
             });
             td.appendChild(inp);
             tr.appendChild(td);
