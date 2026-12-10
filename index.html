@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>전관방송 · 주요회의 통합상황판</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -459,7 +460,7 @@
     .picked-file-name {
       color: var(--muted);
       font-size: 12px;
-      max-width: 160px;
+      max-width: 180px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -555,18 +556,18 @@
     </div>
 
     <div class="vision-box">
-      <strong>일정표 사진 자동 인식 (Gemini Vision)</strong>
+      <strong>일정표 사진 / 엑셀 자동 채우기</strong>
       <div class="vision-row">
-        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="width:100%; max-width:320px;" />
+        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (사진 OCR 및 엑셀 구조화용)" style="width:100%; max-width:340px;" />
       </div>
       <div class="vision-row">
         <div class="btn-pair">
           <button id="openCameraBtn" type="button" class="small">실시간 촬영</button>
           <button id="loadFileBtn" type="button" class="small">불러오기</button>
         </div>
-        <input id="scheduleImgInput" type="file" accept="image/*" style="display:none;" />
-        <span id="pickedFileName" class="picked-file-name">선택된 파일 없음</span>
-        <button id="parseImgBtn" type="button" class="small primary">사진으로 채우기</button>
+        <input id="scheduleImgInput" type="file" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
+        <span id="pickedFileName" class="picked-file-name">선택된 파일 없음 (사진/엑셀)</span>
+        <button id="parseImgBtn" type="button" class="small primary">파일/사진으로 채우기</button>
         <span id="visionStatus" style="color:var(--muted);"></span>
       </div>
 
@@ -1186,7 +1187,7 @@
       const label = document.getElementById('pickedFileName');
       const file = fileInput?.files?.[0];
       if (label) {
-        label.textContent = file ? file.name : '선택된 파일 없음';
+        label.textContent = file ? file.name : '선택된 파일 없음 (사진/엑셀)';
         label.title = file ? file.name : '';
       }
     }
@@ -1205,7 +1206,7 @@
       const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 1600, 0.82);
       setLiveCapturePreview(captured);
       stopCameraStream();
-      if (vStatus) vStatus.textContent = '캡처 완료 — [사진으로 채우기]를 누르세요.';
+      if (vStatus) vStatus.textContent = '캡처 완료 — [파일/사진으로 채우기]를 누르세요.';
     }
 
     function fileToCompressedJpeg(file, maxWidth = 1600, quality = 0.82) {
@@ -1224,6 +1225,38 @@
       });
     }
 
+    function isSpreadsheetFile(file) {
+      if (!file) return false;
+      const name = String(file.name || '').toLowerCase();
+      return name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv');
+    }
+
+    function readSpreadsheetAsText(file) {
+      return new Promise((resolve, reject) => {
+        if (typeof XLSX === 'undefined') {
+          reject(new Error('엑셀 파서(SheetJS) 로딩 실패 — 네트워크 확인 필요'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array', raw: false });
+            const chunks = wb.SheetNames.map(sheetName => {
+              const ws = wb.Sheets[sheetName];
+              const csv = XLSX.utils.sheet_to_csv(ws, { FS: '\t', blankrows: false });
+              return `[시트: ${sheetName}]\n${csv}`;
+            });
+            resolve(chunks.join('\n\n'));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
     function extractJsonObject(rawText) {
       const cleaned = String(rawText || '')
         .replace(/```json|```/gi, '')
@@ -1236,34 +1269,44 @@
       return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
     }
 
-    async function parseScheduleImage() {
-      const apiKey = document.getElementById('geminiKeyInput').value.trim();
-      const fileInput = document.getElementById('scheduleImgInput');
-      const file = fileInput.files && fileInput.files[0];
-      const vStatus = document.getElementById('visionStatus');
+    function applyParsedSchedule(parsed, targetDate) {
+      state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
+        id: `b_${i + 1}`,
+        date: targetDate,
+        seq: String(b.seq ?? (i + 1)).trim(),
+        time: String(b.time ?? '').trim(),
+        dept: String(b.dept ?? '').trim(),
+        title: String(b.title ?? '').trim(),
+        note: String(b.note ?? '').trim()
+      }));
 
-      if (!apiKey) {
-        vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
-        return;
-      }
-      if (!state.liveCapture && !file) {
-        vStatus.textContent = '실시간 촬영을 하거나 사진을 불러오세요.';
-        return;
-      }
+      state.data.meetings = (parsed.meetings || []).map((m, i) => ({
+        id: `m_${i + 1}`,
+        date: targetDate,
+        seq: String(m.seq ?? (i + 1)).trim(),
+        room: String(m.room ?? '').trim(),
+        duration: String(m.duration ?? '').trim(),
+        time: String(m.time ?? '').trim(),
+        vendor: String(m.vendor ?? '').trim(),
+        inspector: String(m.inspector ?? '').trim(),
+        title: String(m.title ?? '').trim(),
+        dept: String(m.dept ?? '').trim(),
+        handler: String(m.handler ?? '').trim(),
+        phone: String(m.phone ?? '').trim(),
+        attendees: String(m.attendees ?? '').trim(),
+        equip: String(m.equip ?? '').trim()
+      }));
+    }
 
-      localStorage.setItem(STORAGE_KEY_API, apiKey);
-      vStatus.textContent = '사진 분석 중...';
-
-      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-      let imagePayload = state.liveCapture;
-      if (!imagePayload && file) {
-        imagePayload = await fileToCompressedJpeg(file, 1600, 0.82);
-      }
-
-      const prompt = `
-이미지는 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표입니다.
+    function buildSchedulePrompt(targetDate, sheetText = '') {
+      const sheetSection = sheetText
+        ? `\n아래는 엑셀/CSV 시트에서 추출한 탭 구분 텍스트입니다.\n---\n${sheetText.slice(0, 24000)}\n---\n`
+        : '';
+      return `
+당신은 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표 데이터를 정리하는 도우미입니다.
 마크다운 코드블록이나 설명 없이 순수 JSON만 반환하세요.
-
+${sheetSection}
+반환 형식:
 {
   "broadcasts": [
     { "seq": "1", "time": "11:30", "dept": "요청부서", "title": "방송내용", "note": "비고" }
@@ -1288,58 +1331,66 @@
 }
 시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
 `;
+    }
+
+    async function callGeminiWithParts(apiKey, parts) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }]
+          })
+        }
+      );
+      const raw = await res.json();
+      if (!res.ok || raw.error) {
+        throw new Error(raw?.error?.message || `HTTP ${res.status}`);
+      }
+      const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return extractJsonObject(text);
+    }
+
+    async function parseScheduleImage() {
+      const apiKey = document.getElementById('geminiKeyInput').value.trim();
+      const fileInput = document.getElementById('scheduleImgInput');
+      const file = fileInput.files && fileInput.files[0];
+      const vStatus = document.getElementById('visionStatus');
+
+      if (!state.liveCapture && !file) {
+        vStatus.textContent = '실시간 촬영을 하거나 사진/엑셀 파일을 불러오세요.';
+        return;
+      }
+
+      if (apiKey) localStorage.setItem(STORAGE_KEY_API, apiKey);
+      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
 
       try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: imagePayload.mimeType || 'image/jpeg', data: imagePayload.base64 } }
-                ]
-              }]
-            })
+        let parsed = null;
+
+        if (!state.liveCapture && file && isSpreadsheetFile(file)) {
+          vStatus.textContent = '엑셀 파일 읽는 중...';
+          const sheetText = await readSpreadsheetAsText(file);
+          if (!apiKey) {
+            throw new Error('엑셀 항목을 표로 변환하려면 Gemini API Key를 입력하세요.');
           }
-        );
-        const raw = await res.json();
-        if (!res.ok || raw.error) {
-          throw new Error(raw?.error?.message || `HTTP ${res.status}`);
+          vStatus.textContent = '엑셀 일정 구조화 중...';
+          parsed = await callGeminiWithParts(apiKey, [{ text: buildSchedulePrompt(targetDate, sheetText) }]);
+        } else {
+          if (!apiKey) {
+            vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
+            return;
+          }
+          vStatus.textContent = '사진 분석 중...';
+          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 1600, 0.82);
+          parsed = await callGeminiWithParts(apiKey, [
+            { text: buildSchedulePrompt(targetDate) },
+            { inline_data: { mime_type: imagePayload.mimeType || 'image/jpeg', data: imagePayload.base64 } }
+          ]);
         }
 
-        const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const parsed = extractJsonObject(text);
-
-        state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
-          id: `b_${i + 1}`,
-          date: targetDate,
-          seq: String(b.seq ?? (i + 1)).trim(),
-          time: String(b.time ?? '').trim(),
-          dept: String(b.dept ?? '').trim(),
-          title: String(b.title ?? '').trim(),
-          note: String(b.note ?? '').trim()
-        }));
-
-        state.data.meetings = (parsed.meetings || []).map((m, i) => ({
-          id: `m_${i + 1}`,
-          date: targetDate,
-          seq: String(m.seq ?? (i + 1)).trim(),
-          room: String(m.room ?? '').trim(),
-          duration: String(m.duration ?? '').trim(),
-          time: String(m.time ?? '').trim(),
-          vendor: String(m.vendor ?? '').trim(),
-          inspector: String(m.inspector ?? '').trim(),
-          title: String(m.title ?? '').trim(),
-          dept: String(m.dept ?? '').trim(),
-          handler: String(m.handler ?? '').trim(),
-          phone: String(m.phone ?? '').trim(),
-          attendees: String(m.attendees ?? '').trim(),
-          equip: String(m.equip ?? '').trim()
-        }));
-
+        applyParsedSchedule(parsed, targetDate);
         clearLiveCapture();
         if (fileInput) fileInput.value = '';
         updatePickedFileLabel();
