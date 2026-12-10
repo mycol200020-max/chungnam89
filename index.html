@@ -978,16 +978,17 @@
             tr.appendChild(td);
           });
 
-          const fpTd = document.createElement('td');
-          fpTd.className = 'edit-only-cell';
-          const fpBtn = document.createElement('button');
-          fpBtn.type = 'button';
-          fpBtn.className = 'small';
-          fpBtn.textContent = hasFloorPlan(m) ? '도면교체' : '도면등록';
-          fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
-          fpTd.appendChild(fpBtn);
-          tr.appendChild(fpTd);
-
+         const fpTd = document.createElement('td');
+fpTd.className = 'edit-only-cell';
+fpTd.style.whiteSpace = 'nowrap';
+const fpBtn = document.createElement('button');
+fpBtn.type = 'button';
+fpBtn.className = 'small';
+fpBtn.textContent = '도면';
+fpBtn.title = hasFloorPlan(m) ? '도면 교체' : '도면 등록';
+fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
+fpTd.appendChild(fpBtn);
+tr.appendChild(fpTd);
           const delTd = document.createElement('td');
           delTd.className = 'col-narrow edit-only-cell';
           const delBtn = document.createElement('button');
