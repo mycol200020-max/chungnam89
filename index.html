@@ -264,6 +264,20 @@
       flex-wrap: wrap;
       margin-top: 6px;
     }
+    .btn-pair {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+    .picked-file-name {
+      color: var(--muted);
+      font-size: 12px;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .camera-box {
       display: none;
       margin-top: 10px;
@@ -351,9 +365,15 @@
     <div class="vision-box">
       <strong>일정표 사진 자동 인식 (Gemini Vision)</strong>
       <div class="vision-row">
-        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="min-width:210px;" />
-        <button id="openCameraBtn" type="button" class="small">실시간 촬영(미저장)</button>
-        <input id="scheduleImgInput" type="file" accept="image/*" />
+        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="width:100%; max-width:320px;" />
+      </div>
+      <div class="vision-row">
+        <div class="btn-pair">
+          <button id="openCameraBtn" type="button" class="small">실시간 촬영</button>
+          <button id="loadFileBtn" type="button" class="small">불러오기</button>
+        </div>
+        <input id="scheduleImgInput" type="file" accept="image/*" style="display:none;" />
+        <span id="pickedFileName" class="picked-file-name">선택된 파일 없음</span>
         <button id="parseImgBtn" type="button" class="small primary">사진으로 채우기</button>
         <span id="visionStatus" style="color:var(--muted);"></span>
       </div>
@@ -763,6 +783,16 @@
       if (wrap) wrap.classList.remove('open');
     }
 
+    function updatePickedFileLabel() {
+      const fileInput = document.getElementById('scheduleImgInput');
+      const label = document.getElementById('pickedFileName');
+      const file = fileInput?.files?.[0];
+      if (label) {
+        label.textContent = file ? file.name : '선택된 파일 없음';
+        label.title = file ? file.name : '';
+      }
+    }
+
     function snapFromCamera() {
       const video = document.getElementById('cameraVideo');
       const vStatus = document.getElementById('visionStatus');
@@ -770,6 +800,10 @@
         if (vStatus) vStatus.textContent = '아직 영상 프레임이 준비되지 않았습니다.';
         return;
       }
+      const fileInput = document.getElementById('scheduleImgInput');
+      if (fileInput) fileInput.value = '';
+      updatePickedFileLabel();
+
       const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 1600, 0.82);
       setLiveCapturePreview(captured);
       stopCameraStream();
@@ -803,7 +837,7 @@
         return;
       }
       if (!state.liveCapture && !file) {
-        vStatus.textContent = '실시간 촬영을 하거나 일정표 사진을 선택하세요.';
+        vStatus.textContent = '실시간 촬영을 하거나 사진을 불러오세요.';
         return;
       }
 
@@ -897,6 +931,7 @@
 
         clearLiveCapture();
         if (fileInput) fileInput.value = '';
+        updatePickedFileLabel();
         renderAll();
         vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
       } catch (err) {
@@ -1025,10 +1060,25 @@
 
       document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
       document.getElementById('openCameraBtn')?.addEventListener('click', openCamera);
+      document.getElementById('loadFileBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('scheduleImgInput');
+        if (inp) {
+          inp.value = '';
+          inp.click();
+        }
+      });
       document.getElementById('snapCameraBtn')?.addEventListener('click', snapFromCamera);
       document.getElementById('closeCameraBtn')?.addEventListener('click', stopCameraStream);
-      document.getElementById('clearCaptureBtn')?.addEventListener('click', clearLiveCapture);
-      document.getElementById('scheduleImgInput')?.addEventListener('change', clearLiveCapture);
+      document.getElementById('clearCaptureBtn')?.addEventListener('click', () => {
+        clearLiveCapture();
+        const inp = document.getElementById('scheduleImgInput');
+        if (inp) inp.value = '';
+        updatePickedFileLabel();
+      });
+      document.getElementById('scheduleImgInput')?.addEventListener('change', () => {
+        clearLiveCapture();
+        updatePickedFileLabel();
+      });
       document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
 
       renderAll();
