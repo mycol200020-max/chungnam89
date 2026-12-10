@@ -1,815 +1,205 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>전관방송 · 주요회의 통합상황판</title>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --line: #dde3ec;
-      --text: #18202c;
-      --muted: #5c687a;
-      --primary: #1d4ed8;
-      --vip-bg: #fff8cc;
-      --vip-border: #eab308;
-      --danger: #b91c1c;
-      --ok: #15803d;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 48px;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 14px;
-      box-shadow: 0 2px 8px rgba(0,0,0,.15);
-    }
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    header h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .header-controls {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-    input, select, button {
-      font: inherit;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      padding: 7px 10px;
-      font-size: 13px;
-    }
-    header input, header select {
-      background: #1e293b;
-      color: #fff;
-      border-color: #334155;
-    }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-      background: #fff;
-      color: var(--text);
-    }
-    button.primary {
-      background: #2563eb;
-      border-color: #2563eb;
-      color: #fff;
-    }
-    button.success {
-      background: var(--ok);
-      border-color: var(--ok);
-      color: #fff;
-    }
-    button.danger {
-      background: #fff;
-      border-color: #fca5a5;
-      color: var(--danger);
-    }
-    button.small {
-      padding: 5px 8px;
-      font-size: 12px;
-    }
-    .container {
-      max-width: 1280px;
-      margin: 14px auto;
-      padding: 0 12px;
-    }
-    .status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 10px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      font-size: 14px;
-    }
-    .tab-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-    }
-    .panel {
-      display: none;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 1px 4px rgba(15,23,42,.05);
-    }
-    .panel.active { display: block; }
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-    .panel-title {
-      font-size: 15px;
-      font-weight: 700;
-    }
-    .table-wrap {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 920px;
-      font-size: 13px;
-    }
-    th, td {
-      border: 1px solid var(--line);
-      padding: 6px 7px;
-      text-align: left;
-      vertical-align: middle;
-      word-break: keep-all;
-      overflow-wrap: anywhere;
-    }
-    th {
-      background: #f1f5f9;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .col-narrow {
-      width: 48px;
-      text-align: center;
-    }
-    .col-date {
-      width: 88px;
-      white-space: nowrap;
-    }
-    .col-title {
-      min-width: 220px;
-      width: 24%;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-    .col-dept {
-      min-width: 92px;
-    }
-    .col-bcast-title {
-      min-width: 240px;
-      line-height: 1.4;
-    }
-    tr.vip-row td {
-      background: var(--vip-bg);
-      border-top-color: var(--vip-border);
-      border-bottom-color: var(--vip-border);
-    }
-    .vip-badge {
-      display: inline-block;
-      background: #facc15;
-      color: #1e293b;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    td input {
-      width: 100%;
-      min-width: 64px;
-      padding: 5px 6px;
-      font-size: 12px;
-      border-radius: 6px;
-    }
-    td.col-title input, td.col-bcast-title input {
-      min-width: 200px;
-    }
-    .edit-only { display: none; }
-    body.editing .edit-only { display: inline-flex; }
-    body.editing .edit-only-cell { display: table-cell; }
-    .edit-only-cell { display: none; }
-    .msg-ok { color: var(--ok); font-weight: 600; }
-    .msg-err { color: var(--danger); font-weight: 600; }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15,23,42,.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 50;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff;
-      border-radius: 12px;
-      padding: 18px;
-      width: 100%;
-      max-width: 340px;
-    }
-    .modal h2 {
-      margin: 0 0 10px;
-      font-size: 16px;
-    }
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      margin-top: 12px;
-    }
-    .vision-box {
-      display: none;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      font-size: 12px;
-    }
-    body.editing .vision-box { display: block; }
-    .vision-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="header-top">
-      <h1>전관방송 · 주요회의 통합상황판</h1>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button id="editModeBtn" type="button" class="small">수정 모드</button>
-        <button id="saveBtn" type="button" class="small success edit-only">저장</button>
-      </div>
-    </div>
-    <div class="header-controls">
-      <label for="dateInput" style="font-size:12px;">기준일</label>
-      <input id="dateInput" type="date" />
-      <button id="refreshBtn" type="button" class="small primary">조회</button>
-      <input id="searchInput" type="search" placeholder="검색(회의명, 부서, 장소, 방송내용)" style="flex:1; min-width:180px;" />
-    </div>
-  </header>
+const ADMIN_PIN = '1234'; // 실제 사용 중인 PIN 번호로 변경
 
-  <div class="container">
-    <div class="status-bar">
-      <div id="statusText">불러오는 중...</div>
-      <div id="countText"></div>
-    </div>
+const MEETING_HEADERS = [
+  '날짜', '연번', '회의장소', '회의시간', '시작시각',
+  '유지보수업체', '점검자', '회의제목', '주관부서',
+  '담당자', '행정전화', '참석인원', '영상음향지원'
+];
 
-    <div class="vision-box">
-      <strong>일정표 사진 자동 인식 (Gemini Vision)</strong>
-      <div class="vision-row">
-        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (브라우저에만 저장)" style="min-width:210px;" />
-        <input id="scheduleImgInput" type="file" accept="image/*" />
-        <button id="parseImgBtn" type="button" class="small primary">사진으로 채우기</button>
-        <span id="visionStatus" style="color:var(--muted);"></span>
-      </div>
-    </div>
+const BROADCAST_HEADERS = [
+  '날짜', '순번', '방송시각', '요청부서', '방송내용', '비고'
+];
 
-    <div class="tabs">
-      <button id="tabMeetings" type="button" class="tab-btn active">주요 회의(행사)일정</button>
-      <button id="tabBroadcasts" type="button" class="tab-btn">전관방송</button>
-    </div>
-
-    <section id="panelMeetings" class="panel active">
-      <div class="panel-head">
-        <div class="panel-title">주요 회의(행사)일정</div>
-        <button id="addMeetingBtn" type="button" class="small edit-only">+ 회의 행 추가</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="col-date">날짜</th>
-              <th class="col-narrow">연번</th>
-              <th>회의장소</th>
-              <th>회의시간</th>
-              <th>시작시각</th>
-              <th>유지보수업체</th>
-              <th>점검자</th>
-              <th class="col-title">회의제목</th>
-              <th class="col-dept">주관부서</th>
-              <th>담당자</th>
-              <th>행정전화</th>
-              <th>참석인원</th>
-              <th>영상음향지원</th>
-              <th class="col-narrow edit-only-cell">삭제</th>
-            </tr>
-          </thead>
-          <tbody id="meetingsBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="panelBroadcasts" class="panel">
-      <div class="panel-head">
-        <div class="panel-title">전관방송</div>
-        <button id="addBroadcastBtn" type="button" class="small edit-only">+ 방송 행 추가</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="col-date">날짜</th>
-              <th class="col-narrow">순번</th>
-              <th>방송시각</th>
-              <th class="col-dept">요청부서</th>
-              <th class="col-bcast-title">방송내용</th>
-              <th>비고</th>
-              <th class="col-narrow edit-only-cell">삭제</th>
-            </tr>
-          </thead>
-          <tbody id="broadcastsBody"></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <div id="pinModal" class="modal-backdrop">
-    <div class="modal">
-      <h2>수정 모드 PIN 입력</h2>
-      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN 번호" style="width:100%;" />
-      <div class="modal-actions">
-        <button id="pinCancelBtn" type="button" class="small">취소</button>
-        <button id="pinConfirmBtn" type="button" class="small primary">확인</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
-    const STORAGE_KEY_API = 'GEMINI_VISION_API_KEY';
-
-    const state = {
-      date: '',
-      isEditing: false,
-      pin: '',
-      activeTab: 'meetings',
-      query: '',
-      data: { broadcasts: [], meetings: [] }
-    };
-
-    function todayLocalStr() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function isVipRow(m) {
-      const text = `${m.attendees || ''} ${m.title || ''} ${m.dept || ''}`;
-      return text.includes('지사') || text.includes('부지사') || text.includes('VIP');
-    }
-
-    function matchesQuery(obj) {
-      if (!state.query) return true;
-      const q = state.query.toLowerCase();
-      return Object.values(obj).some(v => String(v || '').toLowerCase().includes(q));
-    }
-
-    function setStatus(msg, type) {
-      const el = document.getElementById('statusText');
-      if (!el) return;
-      el.textContent = msg;
-      el.className = type === 'ok' ? 'msg-ok' : (type === 'err' ? 'msg-err' : '');
-    }
-
-    function updateCounts() {
-      const mCnt = state.data.meetings.length;
-      const bCnt = state.data.broadcasts.length;
-      const el = document.getElementById('countText');
-      if (el) el.textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
-    }
-
-    function renderMeetings() {
-      const tbody = document.getElementById('meetingsBody');
-      if (!tbody) return;
-      tbody.innerHTML = '';
-      state.data.meetings.forEach((m, idx) => {
-        if (!state.isEditing && !matchesQuery(m)) return;
-        const tr = document.createElement('tr');
-        if (isVipRow(m)) tr.className = 'vip-row';
-
-        if (!state.isEditing) {
-          const vipBadge = isVipRow(m) ? '<span class="vip-badge">VIP</span>' : '';
-          tr.innerHTML = `
-            <td class="col-date">${m.date || state.date}</td>
-            <td class="col-narrow">${m.seq || (idx + 1)}</td>
-            <td>${m.room || ''}</td>
-            <td>${m.duration || ''}</td>
-            <td>${m.time || ''}</td>
-            <td>${m.vendor || ''}</td>
-            <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${vipBadge}</td>
-            <td class="col-dept">${m.dept || ''}</td>
-            <td>${m.handler || ''}</td>
-            <td>${m.phone || ''}</td>
-            <td>${m.attendees || ''}</td>
-            <td>${m.equip || ''}</td>
-          `;
-        } else {
-          const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
-          fields.forEach(f => {
-            const td = document.createElement('td');
-            if (f === 'title') td.className = 'col-title';
-            if (f === 'dept') td.className = 'col-dept';
-            const inp = document.createElement('input');
-            inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
-            inp.addEventListener('input', e => { state.data.meetings[idx][f] = e.target.value; });
-            td.appendChild(inp);
-            tr.appendChild(td);
-          });
-          const delTd = document.createElement('td');
-          delTd.className = 'col-narrow edit-only-cell';
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'small danger';
-          delBtn.textContent = 'X';
-          delBtn.addEventListener('click', () => {
-            state.data.meetings.splice(idx, 1);
-            renderMeetings();
-            updateCounts();
-          });
-          delTd.appendChild(delBtn);
-          tr.appendChild(delTd);
-        }
-        tbody.appendChild(tr);
-      });
-    }
-
-    function renderBroadcasts() {
-      const tbody = document.getElementById('broadcastsBody');
-      if (!tbody) return;
-      tbody.innerHTML = '';
-      state.data.broadcasts.forEach((b, idx) => {
-        if (!state.isEditing && !matchesQuery(b)) return;
-        const tr = document.createElement('tr');
-        if (!state.isEditing) {
-          tr.innerHTML = `
-            <td class="col-date">${b.date || state.date}</td>
-            <td class="col-narrow">${b.seq || (idx + 1)}</td>
-            <td>${b.time || ''}</td>
-            <td class="col-dept">${b.dept || ''}</td>
-            <td class="col-bcast-title">${b.title || ''}</td>
-            <td>${b.note || ''}</td>
-          `;
-        } else {
-          const fields = ['date', 'seq', 'time', 'dept', 'title', 'note'];
-          fields.forEach(f => {
-            const td = document.createElement('td');
-            if (f === 'dept') td.className = 'col-dept';
-            if (f === 'title') td.className = 'col-bcast-title';
-            const inp = document.createElement('input');
-            inp.value = f === 'date' ? (b.date || state.date) : (b[f] || '');
-            inp.addEventListener('input', e => { state.data.broadcasts[idx][f] = e.target.value; });
-            td.appendChild(inp);
-            tr.appendChild(td);
-          });
-          const delTd = document.createElement('td');
-          delTd.className = 'col-narrow edit-only-cell';
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'small danger';
-          delBtn.textContent = 'X';
-          delBtn.addEventListener('click', () => {
-            state.data.broadcasts.splice(idx, 1);
-            renderBroadcasts();
-            updateCounts();
-          });
-          delTd.appendChild(delBtn);
-          tr.appendChild(delTd);
-        }
-        tbody.appendChild(tr);
-      });
-    }
-
-    function renderAll() {
-      renderMeetings();
-      renderBroadcasts();
-      updateCounts();
-    }
-
-    async function loadSchedule() {
-      const targetDate = document.getElementById('dateInput').value || todayLocalStr();
-      state.date = targetDate;
-      setStatus(`${targetDate} 일정 조회 중...`);
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-
-      try {
-        const url = `${WEB_APP_URL}?action=getByDate&date=${encodeURIComponent(targetDate)}&_cb=${Date.now()}`;
-        const res = await fetch(url, {
-          signal: controller.signal,
-          cache: 'no-store'
-        });
-        clearTimeout(timer);
-
-        const json = await res.json();
-        if (json.ok === false) throw new Error(json.error || '조회 실패');
-
-        const payload = json.data || json;
-        state.data.meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
-        state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
-
-        renderAll();
-        setStatus(`${targetDate} 기준 조회 완료`, 'ok');
-      } catch (err) {
-        clearTimeout(timer);
-        const msg = err.name === 'AbortError' ? '응답 시간 초과 (8초)' : err.message;
-        setStatus(`조회 오류: ${msg}`, 'err');
-      }
-    }
-
-    async function saveSchedule() {
-      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-      setStatus(`${targetDate} 저장 중...`);
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            action: 'saveByDate',
-            pin: state.pin,
-            date: targetDate,
-            broadcasts: state.data.broadcasts,
-            meetings: state.data.meetings
-          })
-        });
-        clearTimeout(timer);
-
-        const json = await res.json();
-        if (json.ok === false) throw new Error(json.error || '저장 실패');
-
-        setStatus(json.message || `${targetDate} 저장 완료`, 'ok');
-        state.isEditing = false;
-        document.body.classList.remove('editing');
-        const editBtn = document.getElementById('editModeBtn');
-        if (editBtn) editBtn.textContent = '수정 모드';
-        await loadSchedule();
-      } catch (err) {
-        clearTimeout(timer);
-        const msg = err.name === 'AbortError' ? '응답 시간 초과 (8초)' : err.message;
-        setStatus(`저장 오류: ${msg}`, 'err');
-      }
-    }
-
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function parseScheduleImage() {
-      const apiKey = document.getElementById('geminiKeyInput').value.trim();
-      const fileInput = document.getElementById('scheduleImgInput');
-      const file = fileInput.files && fileInput.files[0];
-      const vStatus = document.getElementById('visionStatus');
-
-      if (!apiKey) {
-        vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
-        return;
-      }
-      if (!file) {
-        vStatus.textContent = '일정표 사진을 선택하세요.';
-        return;
-      }
-
-      localStorage.setItem(STORAGE_KEY_API, apiKey);
-      vStatus.textContent = '사진 분석 중...';
-
-      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-      const base64Data = await fileToBase64(file);
-
-      const prompt = `
-이미지는 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표입니다.
-마크다운 코드블록 없이 순수 JSON만 반환하세요.
-
-{
-  "broadcasts": [
-    { "seq": "1", "time": "11:30", "dept": "요청부서", "title": "방송내용", "note": "비고" }
-  ],
-  "meetings": [
-    {
-      "seq": "1",
-      "room": "회의장소",
-      "duration": "08:00 - 18:00",
-      "time": "10:00",
-      "vendor": "유지보수업체",
-      "inspector": "점검자",
-      "title": "회의제목",
-      "dept": "주관부서",
-      "handler": "담당자",
-      "phone": "행정전화",
-      "attendees": "참석인원",
-      "equip": "영상음향지원",
-      "date": "${targetDate}"
-    }
-  ]
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
 }
-시각은 HH:mm(24시간제)로 맞추고, 없는 항목은 빈 문자열("")로 채우세요.
-`;
 
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: file.type || 'image/jpeg', data: base64Data } }
-                ]
-              }]
-            })
-          }
-        );
-        const raw = await res.json();
-        if (raw.error) throw new Error(raw.error.message || 'Gemini API 오류');
+function normalizeDateStr(input) {
+  if (!input) return '';
+  if (Object.prototype.toString.call(input) === '[object Date]' && !isNaN(input.getTime())) {
+    return Utilities.formatDate(input, Session.getScriptTimeZone() || 'Asia/Seoul', 'yyyy-MM-dd');
+  }
+  const s = String(input).trim();
+  const m = s.match(/(\d{4})[.\-\/]\s*(\d{1,2})[.\-\/]\s*(\d{1,2})/);
+  if (m) {
+    return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  }
+  return s.slice(0, 10);
+}
 
-        const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleanJson = text.replace(/```json|```/g, '').trim();
-        const parsed = JSON.parse(cleanJson);
+function getMeetingSheetName(dateStr) {
+  return `주요 회의(행사)일정_${dateStr}`;
+}
 
-        state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
-          id: `b_${i + 1}`,
-          date: targetDate,
-          seq: b.seq || String(i + 1),
-          time: b.time || '',
-          dept: b.dept || '',
-          title: b.title || '',
-          note: b.note || ''
-        }));
+function getBroadcastSheetName(dateStr) {
+  return `전관방송_${dateStr}`;
+}
 
-        state.data.meetings = (parsed.meetings || []).map((m, i) => ({
-          id: `m_${i + 1}`,
-          date: targetDate,
-          seq: m.seq || String(i + 1),
-          room: m.room || '',
-          duration: m.duration || '',
-          time: m.time || '',
-          vendor: m.vendor || '',
-          inspector: m.inspector || '',
-          title: m.title || '',
-          dept: m.dept || '',
-          handler: m.handler || '',
-          phone: m.phone || '',
-          attendees: m.attendees || '',
-          equip: m.equip || ''
-        }));
+function readSheetRows(ss, sheetName, type, dateStr) {
+  const sh = ss.getSheetByName(sheetName);
+  if (!sh) return [];
 
-        renderAll();
-        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
-      } catch (err) {
-        vStatus.textContent = `인식 실패: ${err.message}`;
-      }
+  const lastRow = sh.getLastRow();
+  const lastCol = sh.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return [];
+
+  const values = sh.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  const rows = [];
+
+  values.forEach((r, idx) => {
+    const hasAny = r.some(cell => String(cell ?? '').trim() !== '');
+    if (!hasAny) return;
+
+    if (type === 'meeting') {
+      rows.push({
+        id: `m_${idx + 1}`,
+        date: normalizeDateStr(r[0]) || dateStr,
+        seq: String(r[1] ?? (idx + 1)),
+        room: String(r[2] ?? ''),
+        duration: String(r[3] ?? ''),
+        time: String(r[4] ?? ''),
+        vendor: String(r[5] ?? ''),
+        inspector: String(r[6] ?? ''),
+        title: String(r[7] ?? ''),
+        dept: String(r[8] ?? ''),
+        handler: String(r[9] ?? ''),
+        phone: String(r[10] ?? ''),
+        attendees: String(r[11] ?? ''),
+        equip: String(r[12] ?? '')
+      });
+    } else {
+      rows.push({
+        id: `b_${idx + 1}`,
+        date: normalizeDateStr(r[0]) || dateStr,
+        seq: String(r[1] ?? (idx + 1)),
+        time: String(r[2] ?? ''),
+        dept: String(r[3] ?? ''),
+        title: String(r[4] ?? ''),
+        note: String(r[5] ?? '')
+      });
     }
+  });
 
-    function enterEditMode() {
-      const pinModal = document.getElementById('pinModal');
-      const editBtn = document.getElementById('editModeBtn');
-      if (state.isEditing) {
-        state.isEditing = false;
-        state.pin = '';
-        document.body.classList.remove('editing');
-        if (editBtn) editBtn.textContent = '수정 모드';
-        renderAll();
-        return;
+  return rows;
+}
+
+function writeDateSheet(ss, sheetName, headers, rowsMatrix) {
+  let sh = ss.getSheetByName(sheetName);
+  if (!sh) {
+    sh = ss.insertSheet(sheetName);
+  }
+
+  sh.clearContents();
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+
+  if (rowsMatrix.length > 0) {
+    sh.getRange(2, 1, rowsMatrix.length, headers.length).setValues(rowsMatrix);
+  }
+}
+
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    const targetDate = normalizeDateStr(params.date) || Utilities.formatDate(
+      new Date(),
+      Session.getScriptTimeZone() || 'Asia/Seoul',
+      'yyyy-MM-dd'
+    );
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const mSheetName = getMeetingSheetName(targetDate);
+    const bSheetName = getBroadcastSheetName(targetDate);
+
+    const meetings = readSheetRows(ss, mSheetName, 'meeting', targetDate);
+    const broadcasts = readSheetRows(ss, bSheetName, 'broadcast', targetDate);
+
+    return jsonResponse({
+      ok: true,
+      date: targetDate,
+      data: {
+        meetings: meetings,
+        broadcasts: broadcasts
       }
-      const pinInput = document.getElementById('pinInput');
-      if (pinInput) pinInput.value = '';
-      if (pinModal) {
-        pinModal.classList.add('open');
-        if (pinInput) pinInput.focus();
-      }
-    }
-
-    function confirmPin() {
-      const pinModal = document.getElementById('pinModal');
-      const pinInput = document.getElementById('pinInput');
-      const editBtn = document.getElementById('editModeBtn');
-      const pinVal = (pinInput ? pinInput.value : '').trim();
-      if (!pinVal) return;
-      state.pin = pinVal;
-      state.isEditing = true;
-      if (pinModal) pinModal.classList.remove('open');
-      document.body.classList.add('editing');
-      if (editBtn) editBtn.textContent = '수정 취소';
-      renderAll();
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      const today = todayLocalStr();
-      const dateInput = document.getElementById('dateInput');
-      const keyInput = document.getElementById('geminiKeyInput');
-      if (dateInput) dateInput.value = today;
-      if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
-
-      document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
-      dateInput?.addEventListener('change', loadSchedule);
-      document.getElementById('searchInput')?.addEventListener('input', e => {
-        state.query = e.target.value.trim();
-        renderAll();
-      });
-
-      document.getElementById('tabMeetings')?.addEventListener('click', () => {
-        state.activeTab = 'meetings';
-        document.getElementById('tabMeetings')?.classList.add('active');
-        document.getElementById('tabBroadcasts')?.classList.remove('active');
-        document.getElementById('panelMeetings')?.classList.add('active');
-        document.getElementById('panelBroadcasts')?.classList.remove('active');
-      });
-
-      document.getElementById('tabBroadcasts')?.addEventListener('click', () => {
-        state.activeTab = 'broadcasts';
-        document.getElementById('tabBroadcasts')?.classList.add('active');
-        document.getElementById('tabMeetings')?.classList.remove('active');
-        document.getElementById('panelBroadcasts')?.classList.add('active');
-        document.getElementById('panelMeetings')?.classList.remove('active');
-      });
-
-      document.getElementById('editModeBtn')?.addEventListener('click', enterEditMode);
-      document.getElementById('pinCancelBtn')?.addEventListener('click', () => {
-        document.getElementById('pinModal')?.classList.remove('open');
-      });
-      document.getElementById('pinConfirmBtn')?.addEventListener('click', confirmPin);
-      document.getElementById('pinInput')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') confirmPin();
-      });
-
-      document.getElementById('addMeetingBtn')?.addEventListener('click', () => {
-        state.data.meetings.push({
-          id: `m_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.meetings.length + 1),
-          room: '', duration: '', time: '', vendor: '', inspector: '',
-          title: '', dept: '', handler: '', phone: '', attendees: '', equip: ''
-        });
-        renderMeetings();
-        updateCounts();
-      });
-
-      document.getElementById('addBroadcastBtn')?.addEventListener('click', () => {
-        state.data.broadcasts.push({
-          id: `b_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.broadcasts.length + 1),
-          time: '', dept: '', title: '', note: ''
-        });
-        renderBroadcasts();
-        updateCounts();
-      });
-
-      document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
-      document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
-
-      renderAll();
-      loadSchedule();
     });
-  </script>
-</body>
-</html>
+  } catch (err) {
+    return jsonResponse({
+      ok: false,
+      error: err.message || String(err)
+    });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const payload = JSON.parse(raw);
+    const action = payload.action || 'saveByDate';
+
+    if (action !== 'saveByDate') {
+      return jsonResponse({ ok: false, error: `지원하지 않는 action: ${action}` });
+    }
+
+    if (String(payload.pin || '').trim() !== String(ADMIN_PIN).trim()) {
+      return jsonResponse({ ok: false, error: 'PIN 번호가 올바르지 않습니다.' });
+    }
+
+    const targetDate = normalizeDateStr(payload.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+      return jsonResponse({ ok: false, error: `유효하지 않은 기준일: ${payload.date}` });
+    }
+
+    const meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
+    const broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
+
+    const meetingMatrix = meetings.map((m, i) => [
+      targetDate,
+      String(m.seq ?? (i + 1)),
+      String(m.room ?? ''),
+      String(m.duration ?? ''),
+      String(m.time ?? ''),
+      String(m.vendor ?? ''),
+      String(m.inspector ?? ''),
+      String(m.title ?? ''),
+      String(m.dept ?? ''),
+      String(m.handler ?? ''),
+      String(m.phone ?? ''),
+      String(m.attendees ?? ''),
+      String(m.equip ?? '')
+    ]);
+
+    const broadcastMatrix = broadcasts.map((b, i) => [
+      targetDate,
+      String(b.seq ?? (i + 1)),
+      String(b.time ?? ''),
+      String(b.dept ?? ''),
+      String(b.title ?? ''),
+      String(b.note ?? '')
+    ]);
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const mSheetName = getMeetingSheetName(targetDate);
+    const bSheetName = getBroadcastSheetName(targetDate);
+
+    writeDateSheet(ss, mSheetName, MEETING_HEADERS, meetingMatrix);
+    writeDateSheet(ss, bSheetName, BROADCAST_HEADERS, broadcastMatrix);
+
+    return jsonResponse({
+      ok: true,
+      date: targetDate,
+      sheets: [mSheetName, bSheetName],
+      message: `${targetDate} 탭 저장 완료 (회의 ${meetingMatrix.length}건, 방송 ${broadcastMatrix.length}건)`
+    });
+  } catch (err) {
+    return jsonResponse({
+      ok: false,
+      error: err.message || String(err)
+    });
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
