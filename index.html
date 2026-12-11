@@ -220,11 +220,20 @@
       padding: 18px 8px;
     }
     .col-narrow {
-      width: 48px;
+      width: 44px;
       text-align: center;
     }
     .col-date {
-      width: 88px;
+      width: 76px;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .col-room {
+      min-width: 112px;
+      white-space: nowrap;
+    }
+    .col-duration {
+      min-width: 96px;
       white-space: nowrap;
     }
     .col-title {
@@ -353,6 +362,12 @@
       padding: 5px 6px;
       font-size: 12px;
       border-radius: 6px;
+    }
+    td.col-room input {
+      min-width: 110px;
+    }
+    td.col-duration input {
+      min-width: 96px;
     }
     td.col-title input, td.col-bcast-title input {
       min-width: 200px;
@@ -639,8 +654,8 @@
             <tr>
               <th class="col-date">날짜</th>
               <th class="col-narrow">연번</th>
-              <th>회의장소</th>
-              <th>회의시간</th>
+              <th class="col-room">회의장소</th>
+              <th class="col-duration">회의시간</th>
               <th>시작시각</th>
               <th>유지보수업체</th>
               <th>점검자</th>
@@ -949,8 +964,8 @@
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
-            <td>${roomHtml}</td>
-            <td>${m.duration || ''}</td>
+            <td class="col-room">${roomHtml}</td>
+            <td class="col-duration">${m.duration || ''}</td>
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
@@ -968,6 +983,10 @@
           const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
           fields.forEach(f => {
             const td = document.createElement('td');
+            if (f === 'date') td.className = 'col-date';
+            if (f === 'seq') td.className = 'col-narrow';
+            if (f === 'room') td.className = 'col-room';
+            if (f === 'duration') td.className = 'col-duration';
             if (f === 'title') td.className = 'col-title';
             if (f === 'dept') td.className = 'col-dept';
             const inp = document.createElement('input');
@@ -1061,6 +1080,8 @@
           const fields = ['date', 'seq', 'time', 'dept', 'title', 'note'];
           fields.forEach(f => {
             const td = document.createElement('td');
+            if (f === 'date') td.className = 'col-date';
+            if (f === 'seq') td.className = 'col-narrow';
             if (f === 'dept') td.className = 'col-dept';
             if (f === 'title') td.className = 'col-bcast-title';
             const inp = document.createElement('input');
