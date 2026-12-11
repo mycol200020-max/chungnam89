@@ -828,18 +828,11 @@
       const url = String((m && m.floorPlanUrl) || '').trim();
       return Boolean(url) && url.toLowerCase() !== 'undefined' && url.toLowerCase() !== 'null';
     }
-    function openFloorPlanModal(m) {
-      const url = String((m && m.floorPlanUrl) || '').trim();
-      if (!url) return;
-      const modal = document.getElementById('floorPlanModal');
-      const titleEl = document.getElementById('floorPlanTitle');
-      const imgEl = document.getElementById('floorPlanImg');
-      const linkEl = document.getElementById('floorPlanOpenLink');
-      if (titleEl) titleEl.textContent = `${m.room || '회의실'} 배치도면${m.title ? ` — ${m.title}` : ''}`;
-      if (imgEl) imgEl.src = url;
-      if (linkEl) linkEl.href = url;
-      if (modal) modal.classList.add('open');
-    }
+function openFloorPlanModal(m) {
+  const url = String((m && m.floorPlanUrl) || '').trim();
+  if (!url || url.toLowerCase() === 'undefined' || url.toLowerCase() === 'null') return;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
 
     function triggerFloorPlanUpload(idx) {
       state.floorPlanTargetIdx = idx;
