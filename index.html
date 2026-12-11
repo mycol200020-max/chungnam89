@@ -242,25 +242,23 @@
       cursor: pointer;
     }
     .floorplan-badge {
-  display: inline-block;
-  background: #0f172a;
-  color: #ffffff;
-  font-size: 9px;
-  line-height: 1.15;
-  font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 999px;
-  margin-left: 3px;
-  margin-top: 0;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-}
+      display: inline-block;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 9px;
+      line-height: 1.15;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 999px;
+      margin-left: 3px;
+      margin-top: 0;
+      white-space: nowrap;
+      vertical-align: middle;
     }
     tr.vip-row td {
-      background: var(--vip-bg);
-      border-top-color: var(--vip-border);
-      border-bottom-color: var(--vip-border);
+      background: var(--vip-bg) !important;
+      border-top-color: var(--vip-border) !important;
+      border-bottom-color: var(--vip-border) !important;
     }
     .vip-badge {
       display: inline-block;
@@ -271,11 +269,12 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
+      white-space: nowrap;
     }
     tr.iptv-row td {
-      background: var(--iptv-bg);
-      border-top-color: var(--iptv-border);
-      border-bottom-color: var(--iptv-border);
+      background: var(--iptv-bg) !important;
+      border-top-color: var(--iptv-border) !important;
+      border-bottom-color: var(--iptv-border) !important;
     }
     .iptv-badge {
       display: inline-block;
@@ -286,6 +285,7 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
+      white-space: nowrap;
     }
     tr.council-row td {
       background: var(--council-bg) !important;
@@ -301,6 +301,7 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
+      white-space: nowrap;
     }
     tr.briefing-row td {
       background: var(--briefing-bg) !important;
@@ -316,6 +317,7 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
+      white-space: nowrap;
     }
     tr.no-sound-row td {
       background: var(--nosound-bg) !important;
@@ -331,6 +333,7 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
+      white-space: nowrap;
     }
     td input {
       width: 100%;
@@ -833,11 +836,12 @@
       const url = String((m && m.floorPlanUrl) || '').trim();
       return Boolean(url) && url.toLowerCase() !== 'undefined' && url.toLowerCase() !== 'null';
     }
-function openFloorPlanModal(m) {
-  const url = String((m && m.floorPlanUrl) || '').trim();
-  if (!url || url.toLowerCase() === 'undefined' || url.toLowerCase() === 'null') return;
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
+
+    function openFloorPlanModal(m) {
+      const url = String((m && m.floorPlanUrl) || '').trim();
+      if (!url || url.toLowerCase() === 'undefined' || url.toLowerCase() === 'null') return;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
 
     function triggerFloorPlanUpload(idx) {
       state.floorPlanTargetIdx = idx;
@@ -937,14 +941,15 @@ function openFloorPlanModal(m) {
           const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
-   const roomHtml = floorPlanFlag
-  ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}${floorPlanBadge}</span>`
-  : `${m.room || ''}`;
+          const roomHtml = floorPlanFlag
+            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}${floorPlanBadge}</span>`
+            : `${m.room || ''}`;
 
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
-  <td>${roomHtml}</td>
+            <td>${roomHtml}</td>
+            <td>${m.duration || ''}</td>
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
@@ -975,17 +980,18 @@ function openFloorPlanModal(m) {
             tr.appendChild(td);
           });
 
-         const fpTd = document.createElement('td');
-fpTd.className = 'edit-only-cell';
-fpTd.style.whiteSpace = 'nowrap';
-const fpBtn = document.createElement('button');
-fpBtn.type = 'button';
-fpBtn.className = 'small';
-fpBtn.textContent = '도면';
-fpBtn.title = hasFloorPlan(m) ? '도면 교체' : '도면 등록';
-fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
-fpTd.appendChild(fpBtn);
-tr.appendChild(fpTd);
+          const fpTd = document.createElement('td');
+          fpTd.className = 'edit-only-cell';
+          fpTd.style.whiteSpace = 'nowrap';
+          const fpBtn = document.createElement('button');
+          fpBtn.type = 'button';
+          fpBtn.className = 'small';
+          fpBtn.textContent = '도면';
+          fpBtn.title = hasFloorPlan(m) ? '도면 교체' : '도면 등록';
+          fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
+          fpTd.appendChild(fpBtn);
+          tr.appendChild(fpTd);
+
           const delTd = document.createElement('td');
           delTd.className = 'col-narrow edit-only-cell';
           const delBtn = document.createElement('button');
@@ -1765,8 +1771,8 @@ ${sheetSection}
         if (ty && tm) loadMonthDataDates(Number(ty), Number(tm), false, 1);
       });
       if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
     });
   </script>
 </body>
