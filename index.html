@@ -214,6 +214,11 @@
       font-weight: 700;
       white-space: nowrap;
     }
+    .empty-row td {
+      text-align: center;
+      color: var(--muted);
+      padding: 18px 8px;
+    }
     .col-narrow {
       width: 48px;
       text-align: center;
@@ -377,19 +382,6 @@
       padding: 18px;
       width: 100%;
       max-width: 340px;
-    }
-    .modal.floorplan-modal {
-      max-width: 780px;
-      max-height: 90vh;
-      overflow: auto;
-    }
-    .floorplan-img {
-      width: 100%;
-      max-height: 70vh;
-      object-fit: contain;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #0f172a;
     }
     .modal h2 {
       margin: 0 0 10px;
@@ -697,17 +689,6 @@
     </section>
   </div>
 
-  <div id="floorPlanModal" class="modal-backdrop">
-    <div class="modal floorplan-modal">
-      <h2 id="floorPlanTitle">회의실 배치도면</h2>
-      <img id="floorPlanImg" class="floorplan-img" alt="회의실 배치도면" />
-      <div class="modal-actions">
-        <a id="floorPlanOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="small" style="text-decoration:none; border:1px solid #cbd5e1; border-radius:8px; padding:5px 8px; font-size:12px; font-weight:600; color:#18202c;">원본 새창</a>
-        <button id="closeFloorPlanBtn" type="button" class="small primary">닫기</button>
-      </div>
-    </div>
-  </div>
-
   <div id="calendarModal" class="modal-backdrop">
     <div class="modal cal-modal">
       <div class="cal-header">
@@ -862,6 +843,7 @@
     function clearFloorPlan(idx) {
       const meeting = state.data.meetings[idx];
       if (!meeting) return;
+      if (!window.confirm(`${meeting.room || '해당 회의실'}의 등록된 도면을 삭제할까요?`)) return;
       meeting.floorPlanUrl = '';
       markDirty(true);
       renderMeetings();
@@ -941,8 +923,11 @@
       const tbody = document.getElementById('meetingsBody');
       if (!tbody) return;
       tbody.innerHTML = '';
+      let renderedCount = 0;
+
       state.data.meetings.forEach((m, idx) => {
         if (!state.isEditing && !matchesQuery(m)) return;
+        renderedCount += 1;
         const tr = document.createElement('tr');
         const council = isCouncilRow(m);
         const briefing = !council && isBriefingRoomRow(m);
@@ -958,7 +943,7 @@
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
           const roomHtml = floorPlanFlag
-            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}${floorPlanBadge}</span>`
+            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 새창 보기">${m.room || ''}${floorPlanBadge}</span>`
             : `${m.room || ''}`;
 
           tr.innerHTML = `
@@ -1040,14 +1025,24 @@
         }
         tbody.appendChild(tr);
       });
+
+      if (!state.isEditing && state.query && state.data.meetings.length > 0 && renderedCount === 0) {
+        const emptyTr = document.createElement('tr');
+        emptyTr.className = 'empty-row';
+        emptyTr.innerHTML = `<td colspan="13">"${state.query}" 검색 결과가 없습니다.</td>`;
+        tbody.appendChild(emptyTr);
+      }
     }
 
     function renderBroadcasts() {
       const tbody = document.getElementById('broadcastsBody');
       if (!tbody) return;
       tbody.innerHTML = '';
+      let renderedCount = 0;
+
       state.data.broadcasts.forEach((b, idx) => {
         if (!state.isEditing && !matchesQuery(b)) return;
+        renderedCount += 1;
         const tr = document.createElement('tr');
         const iptv = isIptvRow(b);
         if (iptv) tr.className = 'iptv-row';
@@ -1097,6 +1092,13 @@
         }
         tbody.appendChild(tr);
       });
+
+      if (!state.isEditing && state.query && state.data.broadcasts.length > 0 && renderedCount === 0) {
+        const emptyTr = document.createElement('tr');
+        emptyTr.className = 'empty-row';
+        emptyTr.innerHTML = `<td colspan="6">"${state.query}" 검색 결과가 없습니다.</td>`;
+        tbody.appendChild(emptyTr);
+      }
     }
 
     function renderAll() {
@@ -1504,11 +1506,12 @@
 마크다운 코드블록이나 설명 없이 순수 JSON만 반환하세요.
 ${sheetSection}
 [행 누락 및 열 밀림 방지 규칙]
-1. 표의 행을 임의로 건너뛰거나 생략하거나 합치지 말고, 위에서 아래 순서대로 보이는 행을 빠짐없이 1:1로 각각 1개의 객체로 추출하세요.
+1. 표의 행을 임의로 건너뛰거나 생략하거나 합치지 말고, 위에서 아래 순서대로 보이는 행을 빠짐없이 1:1로 각각 1개의 객체로 추출하세요. 추출 후 표의 전체 행 수와 연번(1, 2, 3... 또는 ①, ②, ③...)이 중간에 빠진 번호 없이 모두 포함되었는지 스스로 대조하세요.
 2. 한 행이 누락되면 아래 행들이 다른 회의실이나 다른 열로 밀릴 수 있으므로, 각 행의 열(회의장소, 회의시간, 시작시각, 유지보수업체, 점검자, 회의제목, 주관부서, 담당자, 행정전화, 참석인원, 영상음향지원)을 원래 가로줄 기준으로 정확히 맞춰 넣으세요.
 3. 세로로 병합된 셀(회의장소, 날짜, 주관부서, 시간 등)이 있으면 빈칸이나 옆 칸으로 밀지 말고, 병합된 범위의 각 행에 위 행의 값을 그대로 복사해 넣으세요.
-4. 회의장소명(대회의실, 중회의실, 소회의실, 브리핑룸, 상황실, 회의실 등)은 오타가 나지 않도록 글자 하나하나 정확히 읽으세요.
-5. 시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
+4. 회의장소명(예: 대회의실, 중회의실, 소회의실, 브리핑룸, 상황실, 영상회의실, 본관/별관 회의실 등)은 오타가 나지 않도록 글자 하나하나 정확히 읽으세요.
+5. 시간 구분 규칙: "08:00 - 18:00" 또는 "09:00~11:00"처럼 시작~종료 범위는 duration(회의시간)에 넣고, 실제 회의 시작 단일 시각("10:00")은 time(시작시각)에 넣으세요. 시각은 HH:mm(24시간제)로 맞추세요.
+6. ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
 
 반환 형식:
 {
@@ -1650,7 +1653,13 @@ ${sheetSection}
       renderAll();
     }
 
-    window.addEventListener('beforeunload', stopCameraStream);
+    window.addEventListener('beforeunload', e => {
+      stopCameraStream();
+      if (isDirtySchedule) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
       const today = todayLocalStr();
@@ -1695,10 +1704,6 @@ ${sheetSection}
       });
 
       document.getElementById('discordJoinBtn')?.addEventListener('click', handleDiscordJoinClick);
-
-      document.getElementById('closeFloorPlanBtn')?.addEventListener('click', () => {
-        document.getElementById('floorPlanModal')?.classList.remove('open');
-      });
       document.getElementById('floorPlanFileInput')?.addEventListener('change', handleFloorPlanFileSelected);
 
       dateInput?.addEventListener('click', openCustomCalendar);
