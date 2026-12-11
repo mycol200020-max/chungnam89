@@ -255,10 +255,22 @@
       white-space: nowrap;
       vertical-align: middle;
     }
+    .floorplan-cell-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .floorplan-cell-stack button.small {
+      padding: 3px 6px;
+      font-size: 11px;
+      line-height: 1.15;
+      width: 100%;
+    }
     tr.vip-row td {
-      background: var(--vip-bg) !important;
-      border-top-color: var(--vip-border) !important;
-      border-bottom-color: var(--vip-border) !important;
+      background: var(--vip-bg);
+      border-top-color: var(--vip-border);
+      border-bottom-color: var(--vip-border);
     }
     .vip-badge {
       display: inline-block;
@@ -269,12 +281,11 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
-      white-space: nowrap;
     }
     tr.iptv-row td {
-      background: var(--iptv-bg) !important;
-      border-top-color: var(--iptv-border) !important;
-      border-bottom-color: var(--iptv-border) !important;
+      background: var(--iptv-bg);
+      border-top-color: var(--iptv-border);
+      border-bottom-color: var(--iptv-border);
     }
     .iptv-badge {
       display: inline-block;
@@ -285,7 +296,6 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
-      white-space: nowrap;
     }
     tr.council-row td {
       background: var(--council-bg) !important;
@@ -301,7 +311,6 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
-      white-space: nowrap;
     }
     tr.briefing-row td {
       background: var(--briefing-bg) !important;
@@ -317,7 +326,6 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
-      white-space: nowrap;
     }
     tr.no-sound-row td {
       background: var(--nosound-bg) !important;
@@ -333,7 +341,6 @@
       padding: 1px 6px;
       border-radius: 999px;
       margin-left: 4px;
-      white-space: nowrap;
     }
     td input {
       width: 100%;
@@ -852,6 +859,15 @@
       }
     }
 
+    function clearFloorPlan(idx) {
+      const meeting = state.data.meetings[idx];
+      if (!meeting) return;
+      meeting.floorPlanUrl = '';
+      markDirty(true);
+      renderMeetings();
+      setStatus(`${meeting.room || '회의실'} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
+    }
+
     async function handleFloorPlanFileSelected(e) {
       const file = e.target.files && e.target.files[0];
       const idx = state.floorPlanTargetIdx;
@@ -983,13 +999,28 @@
           const fpTd = document.createElement('td');
           fpTd.className = 'edit-only-cell';
           fpTd.style.whiteSpace = 'nowrap';
+          const fpStack = document.createElement('div');
+          fpStack.className = 'floorplan-cell-stack';
+
           const fpBtn = document.createElement('button');
           fpBtn.type = 'button';
           fpBtn.className = 'small';
           fpBtn.textContent = '도면';
           fpBtn.title = hasFloorPlan(m) ? '도면 교체' : '도면 등록';
           fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
-          fpTd.appendChild(fpBtn);
+          fpStack.appendChild(fpBtn);
+
+          if (hasFloorPlan(m)) {
+            const fpDelBtn = document.createElement('button');
+            fpDelBtn.type = 'button';
+            fpDelBtn.className = 'small danger';
+            fpDelBtn.textContent = '삭제';
+            fpDelBtn.title = '등록된 도면 삭제';
+            fpDelBtn.addEventListener('click', () => clearFloorPlan(idx));
+            fpStack.appendChild(fpDelBtn);
+          }
+
+          fpTd.appendChild(fpStack);
           tr.appendChild(fpTd);
 
           const delTd = document.createElement('td');
@@ -1777,3 +1808,6 @@ ${sheetSection}
   </script>
 </body>
 </html>
+```[cite: 11]
+
+적용하고 나서 `도면` 누른 뒤 아래에 `삭제` 버튼 잘 뜨는지, 그리고 `삭제` 누르고 `[저장]` 했을 때 배지(`도면있음`) 사라지는지 확인해 봐!
