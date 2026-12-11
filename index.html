@@ -566,6 +566,19 @@
       border-radius: 6px;
       box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
     }
+    @media (orientation: landscape) {
+      .camera-stage {
+        height: 68vh;
+        max-height: 76vh;
+      }
+      .camera-guide-frame {
+        width: auto;
+        height: 92%;
+        max-width: 96%;
+        max-height: 92%;
+        aspect-ratio: 297 / 210;
+      }
+    }
     .camera-guide-frame::before,
     .camera-guide-frame::after {
       content: "";
@@ -702,7 +715,7 @@
           <video id="cameraVideo" autoplay playsinline muted></video>
           <div class="camera-guide-overlay" aria-hidden="true">
             <div class="camera-guide-frame"></div>
-            <div class="camera-guide-label">A4 가로 일정표 전체와 표 줄이 가이드 안에 꽉 차게 맞춰주세요</div>
+            <div class="camera-guide-label">폰을 가로로 눕히고 A4 가로 일정표가 가이드 안에 꽉 차게 맞춰주세요</div>
           </div>
         </div>
         <div class="camera-actions">
