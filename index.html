@@ -884,7 +884,7 @@
       setStatus(`${meeting.room || '회의실'} 도면 업로드 중...`);
 
       try {
-        const compressed = await fileToCompressedJpeg(file, 1600, 0.85);
+        const compressed = await fileToCompressedJpeg(file, 2400, 0.90);
         const res = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1316,8 +1316,8 @@
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
+            width: { ideal: 2560 },
+            height: { ideal: 1440 }
           },
           audio: false
         });
@@ -1331,7 +1331,7 @@
       }
     }
 
-    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = 1600, quality = 0.82) {
+    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = 2400, quality = 0.90) {
       const canvas = document.getElementById('workCanvas');
       const scale = srcW > maxWidth ? maxWidth / srcW : 1;
       const w = Math.max(1, Math.round(srcW * scale));
@@ -1339,6 +1339,8 @@
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(sourceEl, 0, 0, w, h);
       const dataUrl = canvas.toDataURL('image/jpeg', quality);
       return {
@@ -1391,13 +1393,13 @@
       if (fileInput) fileInput.value = '';
       updatePickedFileLabel();
 
-      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 1600, 0.82);
+      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 2400, 0.90);
       setLiveCapturePreview(captured);
       stopCameraStream();
       if (vStatus) vStatus.textContent = '캡처 완료 — [파일 업로드]를 누르세요.';
     }
 
-    function fileToCompressedJpeg(file, maxWidth = 1600, quality = 0.82) {
+    function fileToCompressedJpeg(file, maxWidth = 2400, quality = 0.90) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -1501,6 +1503,13 @@
 당신은 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표 데이터를 정리하는 도우미입니다.
 마크다운 코드블록이나 설명 없이 순수 JSON만 반환하세요.
 ${sheetSection}
+[행 누락 및 열 밀림 방지 규칙]
+1. 표의 행을 임의로 건너뛰거나 생략하거나 합치지 말고, 위에서 아래 순서대로 보이는 행을 빠짐없이 1:1로 각각 1개의 객체로 추출하세요.
+2. 한 행이 누락되면 아래 행들이 다른 회의실이나 다른 열로 밀릴 수 있으므로, 각 행의 열(회의장소, 회의시간, 시작시각, 유지보수업체, 점검자, 회의제목, 주관부서, 담당자, 행정전화, 참석인원, 영상음향지원)을 원래 가로줄 기준으로 정확히 맞춰 넣으세요.
+3. 세로로 병합된 셀(회의장소, 날짜, 주관부서, 시간 등)이 있으면 빈칸이나 옆 칸으로 밀지 말고, 병합된 범위의 각 행에 위 행의 값을 그대로 복사해 넣으세요.
+4. 회의장소명(대회의실, 중회의실, 소회의실, 브리핑룸, 상황실, 회의실 등)은 오타가 나지 않도록 글자 하나하나 정확히 읽으세요.
+5. 시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
+
 반환 형식:
 {
   "broadcasts": [
@@ -1524,7 +1533,6 @@ ${sheetSection}
     }
   ]
 }
-시각은 HH:mm(24시간제)로 맞추고, ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
 `;
     }
 
@@ -1583,7 +1591,7 @@ ${sheetSection}
             return;
           }
           vStatus.textContent = '사진 분석 중...';
-          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 1600, 0.82);
+          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 2400, 0.90);
           parsed = await callGeminiWithParts(apiKey, [
             { text: buildSchedulePrompt(targetDate) },
             { inline_data: { mime_type: imagePayload.mimeType || 'image/jpeg', data: imagePayload.base64 } }
@@ -1808,6 +1816,3 @@ ${sheetSection}
   </script>
 </body>
 </html>
-```[cite: 11]
-
-적용하고 나서 `도면` 누른 뒤 아래에 `삭제` 버튼 잘 뜨는지, 그리고 `삭제` 누르고 `[저장]` 했을 때 배지(`도면있음`) 사라지는지 확인해 봐!
