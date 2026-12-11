@@ -939,19 +939,18 @@
           const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
-          const roomHtml = floorPlanFlag
-            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}</span>`
-            : `${m.room || ''}`;
+   const roomHtml = floorPlanFlag
+  ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 보기">${m.room || ''}${floorPlanBadge}</span>`
+  : `${m.room || ''}`;
 
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
             <td class="col-narrow">${m.seq || (idx + 1)}</td>
-            <td>${roomHtml}</td>
-            <td>${m.duration || ''}</td>
+  <td>${roomHtml}</td>
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${floorPlanBadge}${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
+            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
