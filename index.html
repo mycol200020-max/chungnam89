@@ -530,8 +530,8 @@
     .camera-stage {
       position: relative;
       width: 100%;
-      height: 280px;
-      max-height: 68vh;
+      height: 440px;
+      max-height: 75vh;
       border-radius: 8px;
       overflow: hidden;
       background: #000;
@@ -548,48 +548,39 @@
       display: block;
     }
     .camera-guide-overlay {
-      display: none;
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 8px 8px;
     }
-    @media (orientation: landscape) {
-      .camera-stage {
-        height: 76vh;
-        max-height: 84vh;
-      }
-      .camera-guide-overlay {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 28px 8px 8px;
-      }
-      .camera-guide-frame {
-        position: relative;
-        width: auto;
-        height: 94%;
-        max-width: 96%;
-        max-height: 94%;
-        aspect-ratio: 210 / 297;
-        border: 1.5px dashed rgba(255, 255, 255, 0.88);
-        border-radius: 6px;
-        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
-      }
-      .camera-guide-label {
-        position: absolute;
-        top: 6px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(15, 23, 42, 0.85);
-        color: #f8fafc;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 3px 10px;
-        border-radius: 999px;
-        white-space: nowrap;
-        z-index: 2;
-      }
+    .camera-guide-frame {
+      position: relative;
+      width: auto;
+      height: 92%;
+      max-width: 92%;
+      max-height: 92%;
+      aspect-ratio: 210 / 297;
+      border: 1.5px dashed rgba(255, 255, 255, 0.88);
+      border-radius: 6px;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
+    }
+    .camera-guide-label {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      z-index: 2;
     }
     .camera-guide-frame::before,
     .camera-guide-frame::after {
@@ -710,7 +701,7 @@
         <div class="camera-stage">
           <video id="cameraVideo" autoplay playsinline muted></video>
           <div class="camera-guide-overlay" aria-hidden="true">
-            <div class="camera-guide-label">가이드에 맞춰주세요</div>
+            <div class="camera-guide-label">가이드라인에 맞춰주세요</div>
             <div class="camera-guide-frame"></div>
           </div>
         </div>
