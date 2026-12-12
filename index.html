@@ -996,7 +996,7 @@
       setStatus(`${meeting.room || '회의실'} 도면 업로드 중...`);
 
       try {
-        const compressed = await fileToCompressedJpeg(file, 2400, 0.90);
+        const compressed = await fileToCompressedJpeg(file, 1800, 0.85);
         const res = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
