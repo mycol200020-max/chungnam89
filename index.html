@@ -1,8 +1,3 @@
-
-
-
-HTML 아이콘
-index_3
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -382,7 +377,6 @@ index_3
     body.editing .edit-only-cell { display: table-cell; }
     .edit-only-cell { display: none; }
     .admin-only { display: none; }
-    body.editing .admin-only { display: block; }
     .msg-ok { color: var(--ok); font-weight: 600; }
     .msg-err { color: var(--danger); font-weight: 600; }
     .modal-backdrop {
@@ -655,6 +649,7 @@ index_3
       border: 1px solid #cbd5e1;
     }
     .url-box {
+      display: none;
       background: #fff;
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -712,9 +707,6 @@ index_3
 
     <div class="vision-box">
       <strong>일정표 파일 / 사진 자동 채우기</strong>
-      <div class="vision-row">
-        <input id="geminiKeyInput" type="password" placeholder="Gemini API Key (사진 OCR 및 엑셀 구조화용)" style="width:100%; max-width:340px;" />
-      </div>
       <div class="vision-row">
         <button id="loadFileBtn" type="button" class="small">불러오기</button>
         <input id="scheduleImgInput" type="file" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
@@ -871,7 +863,6 @@ index_3
     const APP_SHARE_URL = 'https://mycol200020-max.github.io/chungnam89/';
     const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/4gQ8XdRuD';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
-    const STORAGE_KEY_API = 'GEMINI_VISION_API_KEY';
     const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
 
     const state = {
@@ -1600,18 +1591,6 @@ index_3
       });
     }
 
-    function extractJsonObject(rawText) {
-      const cleaned = String(rawText || '')
-        .replace(/```json|```/gi, '')
-        .trim();
-      const firstBrace = cleaned.indexOf('{');
-      const lastBrace = cleaned.lastIndexOf('}');
-      if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-        throw new Error('JSON 형식을 찾지 못했습니다.');
-      }
-      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-    }
-
     function applyParsedSchedule(parsed, targetDate) {
       state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
         id: `b_${i + 1}`,
@@ -1642,70 +1621,29 @@ index_3
       }));
     }
 
-    function buildSchedulePrompt(targetDate, sheetText = '') {
-      const sheetSection = sheetText
-        ? `\n아래는 엑셀/CSV 시트에서 추출한 탭 구분 텍스트입니다.\n---\n${sheetText.slice(0, 24000)}\n---\n`
-        : '';
-      return `
-당신은 공공기관의 '주요 회의(행사)일정' 및 '전관방송' 일정표 데이터를 정리하는 도우미입니다.
-마크다운 코드블록이나 설명 없이 순수 JSON만 반환하세요.
-${sheetSection}
-[행 누락 및 열 밀림 방지 규칙]
-1. 표의 행을 임의로 건너뛰거나 생략하거나 합치지 말고, 위에서 아래 순서대로 보이는 행을 빠짐없이 1:1로 각각 1개의 객체로 추출하세요. 추출 후 표의 전체 행 수와 연번(1, 2, 3... 또는 ①, ②, ③...)이 중간에 빠진 번호 없이 모두 포함되었는지 스스로 대조하세요.
-2. 한 행이 누락되면 아래 행들이 다른 회의실이나 다른 열로 밀릴 수 있으므로, 각 행의 열(회의장소, 회의시간, 시작시각, 유지보수업체, 점검자, 회의제목, 주관부서, 담당자, 행정전화, 참석인원, 영상음향지원)을 원래 가로줄 기준으로 정확히 맞춰 넣으세요.
-3. 세로로 병합된 셀(회의장소, 날짜, 주관부서, 시간 등)이 있으면 빈칸이나 옆 칸으로 밀지 말고, 병합된 범위의 각 행에 위 행의 값을 그대로 복사해 넣으세요.
-4. 회의장소명(예: 대회의실, 중회의실, 소회의실, 브리핑룸, 상황실, 영상회의실, 본관/별관 회의실 등)은 오타가 나지 않도록 글자 하나하나 정확히 읽으세요.
-5. 시간 구분 규칙: "08:00 - 18:00" 또는 "09:00~11:00"처럼 시작~종료 범위는 duration(회의시간)에 넣고, 실제 회의 시작 단일 시각("10:00")은 time(시작시각)에 넣으세요. 시각은 HH:mm(24시간제)로 맞추세요.
-6. ① ② ③ 같은 원문자 숫자가 있으면 일반 숫자로 바꾸지 말고 원문자 그대로 살려서 적으세요. 모든 문자열의 앞뒤 공백은 제거하고, 없는 항목은 빈 문자열("")로 채우세요.
-
-반환 형식:
-{
-  "broadcasts": [
-    { "seq": "1", "time": "11:30", "dept": "요청부서", "title": "방송내용", "note": "비고" }
-  ],
-  "meetings": [
-    {
-      "seq": "1",
-      "room": "회의장소",
-      "duration": "08:00 - 18:00",
-      "time": "10:00",
-      "vendor": "유지보수업체",
-      "inspector": "점검자",
-      "title": "회의제목",
-      "dept": "주관부서",
-      "handler": "담당자",
-      "phone": "행정전화",
-      "attendees": "참석인원",
-      "equip": "영상음향지원",
-      "date": "${targetDate}"
-    }
-  ]
-}
-`;
-    }
-
-    async function callGeminiWithParts(apiKey, parts) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }]
-          })
-        }
-      );
-      const raw = await res.json();
-      if (!res.ok || raw.error) {
-        throw new Error(raw?.error?.message || `HTTP ${res.status}`);
+    async function callScriptParseSchedule(payload) {
+      const webAppUrl = getWebAppUrl();
+      if (!webAppUrl) {
+        throw new Error('Apps Script 웹앱 URL이 설정되지 않았습니다.');
       }
-      const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return extractJsonObject(text);
+      const res = await fetch(webAppUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'parseSchedule',
+          pin: state.pin,
+          ...payload
+        })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        throw new Error(json.error || '일정 구조화 실패');
+      }
+      return json.data || { meetings: [], broadcasts: [] };
     }
 
     async function parseScheduleImage() {
       if (isParsingSchedule) return;
-      const apiKey = document.getElementById('geminiKeyInput').value.trim();
       const fileInput = document.getElementById('scheduleImgInput');
       const parseBtn = document.getElementById('parseImgBtn');
       const file = fileInput.files && fileInput.files[0];
@@ -1716,7 +1654,6 @@ ${sheetSection}
         return;
       }
 
-      if (apiKey) localStorage.setItem(STORAGE_KEY_API, apiKey);
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
 
       isParsingSchedule = true;
@@ -1728,22 +1665,19 @@ ${sheetSection}
         if (!state.liveCapture && file && isSpreadsheetFile(file)) {
           vStatus.textContent = '엑셀/CSV 파일 읽는 중...';
           const sheetText = await readSpreadsheetAsText(file);
-          if (!apiKey) {
-            throw new Error('엑셀/CSV 항목을 표로 변환하려면 Gemini API Key를 입력하세요.');
-          }
           vStatus.textContent = '엑셀 일정 구조화 중...';
-          parsed = await callGeminiWithParts(apiKey, [{ text: buildSchedulePrompt(targetDate, sheetText) }]);
+          parsed = await callScriptParseSchedule({
+            date: targetDate,
+            sheetText
+          });
         } else {
-          if (!apiKey) {
-            vStatus.textContent = 'Gemini API Key를 먼저 입력하세요.';
-            return;
-          }
           vStatus.textContent = '사진 분석 중...';
           const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 2400, 0.90);
-          parsed = await callGeminiWithParts(apiKey, [
-            { text: buildSchedulePrompt(targetDate) },
-            { inline_data: { mime_type: imagePayload.mimeType || 'image/jpeg', data: imagePayload.base64 } }
-          ]);
+          parsed = await callScriptParseSchedule({
+            date: targetDate,
+            mimeType: imagePayload.mimeType || 'image/jpeg',
+            imageBase64: imagePayload.base64
+          });
         }
 
         applyParsedSchedule(parsed, targetDate);
@@ -1836,12 +1770,10 @@ ${sheetSection}
     document.addEventListener('DOMContentLoaded', () => {
       const today = todayLocalStr();
       const dateInput = document.getElementById('dateInput');
-      const keyInput = document.getElementById('geminiKeyInput');
       const urlInput = document.getElementById('webAppUrlInput');
       const discordInput = document.getElementById('discordUrlInput');
 
       if (dateInput) dateInput.value = today;
-      if (keyInput) keyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
       if (urlInput) urlInput.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
       if (discordInput) discordInput.value = localStorage.getItem(STORAGE_KEY_DISCORD_URL) || DEFAULT_DISCORD_INVITE_URL;
 
