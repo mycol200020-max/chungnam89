@@ -3,1933 +3,1562 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>회의실 · 전광방송 일정 관리</title>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <title>주요 회의(행사)일정 및 전관방송 현황</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
       --card: #ffffff;
-      --line: #dde3ec;
-      --text: #18202c;
-      --muted: #5c687a;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
       --primary: #1d4ed8;
-      --discord: #5865f2;
-      --discord-hover: #4752c4;
-      --vip-bg: #fff8cc;
-      --vip-border: #eab308;
-      --iptv-bg: #dcfce7;
-      --iptv-border: #22c55e;
-      --council-bg: #dcfce7;
-      --council-border: #16a34a;
-      --briefing-bg: #fce7f3;
-      --briefing-border: #ec4899;
-      --nosound-bg: #e5e7eb;
-      --nosound-border: #9ca3af;
-      --today-bg: #e0f2fe;
-      --today-border: #0284c7;
-      --danger: #b91c1c;
-      --ok: #15803d;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --radius: 14px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
     }
-    *, *::before, *::after { box-sizing: border-box; }
+
+    * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 48px;
+      line-height: 1.45;
     }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 14px;
-      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+
+    .container {
+      max-width: 1500px;
+      margin: 0 auto;
     }
-    .header-top {
+
+    .topbar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      background: var(--card);
+      padding: 16px 20px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
     }
-    header h1 {
+
+    .title-wrap h1 {
       margin: 0;
-      font-size: 16px;
+      font-size: 20px;
       font-weight: 700;
+      letter-spacing: -0.02em;
     }
-    .header-controls {
+
+    .title-wrap .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .controls {
       display: flex;
-      gap: 6px;
-      align-items: center;
-      margin-top: 10px;
       flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
-    input, select, button {
-      font: inherit;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      padding: 7px 10px;
+
+    .date-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 5px 8px;
+    }
+
+    .date-box input[type="date"] {
+      border: none;
+      background: transparent;
       font-size: 13px;
-    }
-    header input, header select {
-      background: #1e293b;
-      color: #fff;
-      border-color: #334155;
-    }
-    #dateInput {
-      cursor: pointer;
-      min-width: 132px;
-    }
-    button {
-      cursor: pointer;
       font-weight: 600;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .btn {
+      border: 1px solid var(--line-strong);
       background: #fff;
       color: var(--text);
-    }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    button.primary {
-      background: #2563eb;
-      border-color: #2563eb;
-      color: #fff;
-    }
-    button.success {
-      background: var(--ok);
-      border-color: var(--ok);
-      color: #fff;
-    }
-    button.danger {
-      background: #fff;
-      border-color: #fca5a5;
-      color: var(--danger);
-    }
-    button.discord {
-      background: var(--discord);
-      border-color: var(--discord);
-      color: #fff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
     }
-    button.discord:hover {
-      background: var(--discord-hover);
-      border-color: var(--discord-hover);
+
+    .btn:hover:not(:disabled) {
+      background: #f8fafc;
+      border-color: #94a3b8;
     }
-    button.small {
-      padding: 5px 8px;
-      font-size: 12px;
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
-    .container {
-      max-width: 1280px;
-      margin: 14px auto;
-      padding: 0 12px;
-    }
-    .status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .tab-btn {
-      flex: 1;
-      padding: 10px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      font-size: 14px;
-    }
-    .tab-btn.active {
+
+    .btn-primary {
       background: var(--primary);
       border-color: var(--primary);
       color: #fff;
     }
-    .panel {
-      display: none;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 1px 4px rgba(15,23,42,.05);
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
     }
-    .panel.active { display: block; }
-    .panel-head {
+
+    .btn-success {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      filter: brightness(0.95);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+
+    .btn-danger-soft:hover:not(:disabled) {
+      background: #fee2e2;
+    }
+
+    .btn-warn-soft {
+      background: var(--warn-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .admin-badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid var(--line);
+    }
+
+    .admin-badge.active {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border-color: #a7f3d0;
+    }
+
+    .filter-bar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      background: var(--card);
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
     }
-    .panel-title-wrap {
+
+    .filter-left {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .search-input {
+      min-width: 240px;
+      flex: 1;
+      max-width: 420px;
+      padding: 8px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .stats {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
+      background: #fafbfd;
     }
-    .panel-title {
-      font-size: 15px;
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
       font-weight: 700;
-    }
-    .panel-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 8px;
     }
+
+    .count-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
     .table-wrap {
+      width: 100%;
       overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
     }
+
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 920px;
       font-size: 13px;
     }
+
     th, td {
-      border: 1px solid var(--line);
-      padding: 6px 7px;
+      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
       text-align: left;
       vertical-align: middle;
-      word-break: keep-all;
-      overflow-wrap: anywhere;
     }
+
     th {
-      background: #f1f5f9;
+      background: #f8fafc;
       font-weight: 700;
+      color: #334155;
       white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 1;
     }
-    .empty-row td {
-      text-align: center;
-      color: var(--muted);
-      padding: 18px 8px;
+
+    tbody tr:hover {
+      background: #f8fafc;
     }
-    .col-narrow {
-      width: 44px;
-      text-align: center;
+
+    .cell-input, .cell-select {
+      width: 100%;
+      min-width: 80px;
+      padding: 6px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
     }
-    .col-date {
-      width: 76px;
-      white-space: nowrap;
-      font-size: 12px;
+
+    .cell-input:focus, .cell-select:focus {
+      outline: none;
+      border-color: var(--primary);
     }
-    .col-room {
-      min-width: 112px;
-      white-space: nowrap;
-    }
-    .col-duration {
-      min-width: 96px;
-      white-space: nowrap;
-    }
-    .col-title {
-      min-width: 220px;
-      width: 24%;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-    .col-dept {
-      min-width: 92px;
-    }
-    .col-bcast-title {
-      min-width: 240px;
-      line-height: 1.4;
-    }
-    .room-link {
-      color: #1d4ed8;
-      text-decoration: underline;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .floorplan-badge {
+
+    .col-narrow { width: 64px; text-align: center; }
+    .col-time { width: 105px; }
+    .col-num { width: 84px; }
+    .col-action { width: 72px; text-align: center; }
+
+    .badge {
       display: inline-block;
-      background: #0f172a;
-      color: #ffffff;
-      font-size: 9px;
-      line-height: 1.15;
-      font-weight: 700;
-      padding: 1px 4px;
+      padding: 2px 8px;
       border-radius: 999px;
-      margin-left: 3px;
-      margin-top: 0;
+      font-size: 11.5px;
+      font-weight: 700;
       white-space: nowrap;
-      vertical-align: middle;
     }
-    .floorplan-cell-stack {
-      display: flex;
-      flex-direction: column;
+
+    .badge-ok { background: var(--ok-soft); color: var(--ok); }
+    .badge-muted { background: #f1f5f9; color: #64748b; }
+    .badge-info { background: var(--primary-soft); color: var(--primary); }
+
+    .floorplan-link {
+      display: inline-flex;
       align-items: center;
-      gap: 3px;
-    }
-    .floorplan-cell-stack button.small {
-      padding: 3px 6px;
-      font-size: 11px;
-      line-height: 1.15;
-      width: 100%;
-    }
-    tr.vip-row td {
-      background: var(--vip-bg);
-      border-top-color: var(--vip-border);
-      border-bottom-color: var(--vip-border);
-    }
-    .vip-badge {
-      display: inline-block;
-      background: #facc15;
-      color: #1e293b;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    tr.iptv-row td {
-      background: var(--iptv-bg);
-      border-top-color: var(--iptv-border);
-      border-bottom-color: var(--iptv-border);
-    }
-    .iptv-badge {
-      display: inline-block;
-      background: #16a34a;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    tr.council-row td {
-      background: var(--council-bg) !important;
-      border-top-color: var(--council-border) !important;
-      border-bottom-color: var(--council-border) !important;
-    }
-    .council-badge {
-      display: inline-block;
-      background: #15803d;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    tr.briefing-row td {
-      background: var(--briefing-bg) !important;
-      border-top-color: var(--briefing-border) !important;
-      border-bottom-color: var(--briefing-border) !important;
-    }
-    .briefing-badge {
-      display: inline-block;
-      background: #db2777;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    tr.no-sound-row td {
-      background: var(--nosound-bg) !important;
-      border-top-color: var(--nosound-border) !important;
-      border-bottom-color: var(--nosound-border) !important;
-    }
-    .no-sound-badge {
-      display: inline-block;
-      background: #4b5563;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
-    td input {
-      width: 100%;
-      min-width: 64px;
-      padding: 5px 6px;
+      gap: 4px;
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
       font-size: 12px;
-      border-radius: 6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--primary-soft);
     }
-    td.col-room input {
-      min-width: 110px;
+
+    .floorplan-link:hover {
+      text-decoration: underline;
     }
-    td.col-duration input {
-      min-width: 96px;
+
+    .empty-row {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--muted);
+      font-size: 13.5px;
     }
-    td.col-title input, td.col-bcast-title input {
-      min-width: 200px;
+
+    .status-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      max-width: 420px;
     }
-    .edit-only { display: none; }
-    body.editing .edit-only { display: inline-flex; }
-    body.editing .edit-only-cell { display: table-cell; }
-    .edit-only-cell { display: none; }
-    .admin-only { display: none; }
-    .msg-ok { color: var(--ok); font-weight: 600; }
-    .msg-err { color: var(--danger); font-weight: 600; }
+
+    .status-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .status-toast.error {
+      background: var(--danger);
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15,23,42,.55);
+      background: rgba(15, 23, 42, 0.48);
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 50;
       padding: 16px;
+      z-index: 5000;
     }
-    .modal-backdrop.open { display: flex; }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
     .modal {
       background: #fff;
-      border-radius: 12px;
-      padding: 18px;
+      border-radius: 16px;
       width: 100%;
-      max-width: 340px;
-    }
-    .modal h2 {
-      margin: 0 0 10px;
-      font-size: 16px;
-    }
-    .modal-actions {
+      max-width: 720px;
+      max-height: 90vh;
+      overflow: hidden;
       display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      margin-top: 12px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
     }
-    .qr-modal {
-      max-width: 340px;
-      text-align: center;
+
+    .modal-sm {
+      max-width: 420px;
     }
-    .qr-img-box {
-      margin: 12px auto;
-      padding: 10px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: #fff;
-      display: inline-block;
-    }
-    .qr-img-box img {
-      display: block;
-      width: 210px;
-      height: 210px;
-    }
-    .qr-url-text {
-      font-size: 12px;
-      color: var(--muted);
-      word-break: break-all;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 7px 9px;
-      margin-top: 8px;
-    }
-    .cal-modal {
-      max-width: 360px;
-    }
-    .cal-header {
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
     }
-    .cal-title {
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 16px;
       font-weight: 700;
-      font-size: 15px;
     }
+
+    .modal-body {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: #fafbfd;
+    }
+
+    textarea.raw-input {
+      width: 100%;
+      min-height: 180px;
+      padding: 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    .help-text {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .preview-img {
+      max-width: 100%;
+      max-height: 240px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      object-fit: contain;
+      background: #f8fafc;
+    }
+
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-      text-align: center;
+      gap: 6px;
     }
+
     .cal-dow {
-      font-size: 11px;
+      text-align: center;
+      font-size: 12px;
       font-weight: 700;
       color: var(--muted);
       padding: 4px 0;
     }
+
     .cal-day {
-      border: 1px solid #e2e8f0;
-      background: #fff;
-      color: var(--text);
-      border-radius: 8px;
-      padding: 7px 0;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .cal-day.empty {
-      border-color: transparent;
-      background: transparent;
-      cursor: default;
-    }
-    .cal-day.has-data {
-      background: #dcfce7;
-      border-color: #16a34a;
-      color: #14532d;
-      font-weight: 700;
-    }
-    .cal-day.is-today {
-      background: var(--today-bg);
-      border-color: var(--today-border);
-      color: #0369a1;
-      font-weight: 700;
-    }
-    .cal-day.selected {
-      outline: 2px solid #1d4ed8;
-      outline-offset: -1px;
-    }
-    .cal-legend {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 10px;
-    }
-    .cal-swatch {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      background: #dcfce7;
-      border: 1px solid #16a34a;
-      vertical-align: middle;
-      margin-right: 4px;
-    }
-    .cal-swatch-today {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      background: var(--today-bg);
-      border: 1px solid var(--today-border);
-      vertical-align: middle;
-      margin-right: 4px;
-    }
-    .vision-box {
-      display: none;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      font-size: 12px;
-    }
-    body.editing .vision-box { display: block; }
-    .vision-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-top: 6px;
-    }
-    .picked-file-name {
-      color: var(--muted);
-      font-size: 12px;
-      max-width: 180px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .camera-box {
-      display: none;
-      margin-top: 10px;
-      padding: 10px;
-      background: #0f172a;
-      border-radius: 10px;
-      color: #fff;
-    }
-    .camera-box.open { display: block; }
-    .camera-stage {
-      position: relative;
-      width: 100%;
-      height: 440px;
-      max-height: 75vh;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    #cameraVideo {
-      width: 100%;
-      height: 100%;
-      border-radius: 8px;
-      background: #000;
-      object-fit: contain;
-      display: block;
-    }
-    .camera-guide-overlay {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 28px 8px 8px;
-    }
-    .camera-guide-frame {
-      position: relative;
-      width: auto;
-      height: 92%;
-      max-width: 92%;
-      max-height: 92%;
-      aspect-ratio: 210 / 297;
-      border: 1.5px dashed rgba(255, 255, 255, 0.88);
-      border-radius: 6px;
-      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.25);
-    }
-    .camera-guide-label {
-      position: absolute;
-      top: 6px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.85);
-      color: #f8fafc;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-      z-index: 2;
-    }
-    .camera-guide-frame::before,
-    .camera-guide-frame::after {
-      content: "";
-      position: absolute;
-      width: 22px;
-      height: 22px;
-      border-color: #38bdf8;
-      border-style: solid;
-    }
-    .camera-guide-frame::before {
-      top: -2px;
-      left: -2px;
-      border-width: 3px 0 0 3px;
-      border-top-left-radius: 6px;
-    }
-    .camera-guide-frame::after {
-      bottom: -2px;
-      right: -2px;
-      border-width: 0 3px 3px 0;
-      border-bottom-right-radius: 6px;
-    }
-    .camera-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-    .capture-preview-wrap {
-      display: none;
-      margin-top: 8px;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .capture-preview-wrap.open { display: flex; }
-    #capturePreviewImg {
-      max-height: 84px;
-      border-radius: 6px;
-      border: 1px solid #cbd5e1;
-    }
-    .url-box {
-      display: none;
-      background: #fff;
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
+      min-height: 58px;
+      padding: 6px;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
       font-size: 12px;
     }
-    .url-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-top: 6px;
+
+    .cal-day:hover:not(.empty) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .cal-day.empty {
+      background: #f8fafc;
+      cursor: default;
+      border-style: dashed;
+    }
+
+    .cal-day.today {
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    .cal-day.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .cal-day.selected .cal-dot {
+      background: #fff;
+      color: var(--primary);
+    }
+
+    .cal-dot {
+      align-self: flex-start;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    /* 모바일(768px 이하): 조회·관리자 모드 모두 '유지보수업체', '점검자', '행정전화' 열 숨김 */
+    @media (max-width: 768px) {
+      body { padding: 12px; }
+      .search-input { min-width: 100%; max-width: none; }
+
+      #meetingTable th:nth-child(6),
+      #meetingTable td:nth-child(6),
+      #meetingTable th:nth-child(7),
+      #meetingTable td:nth-child(7),
+      #meetingTable th:nth-child(11),
+      #meetingTable td:nth-child(11) {
+        display: none;
+      }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-top">
-      <h1>회의실 · 전광방송 일정 관리</h1>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button id="openQrBtn" type="button" class="small edit-only">프로그램 QR 공유</button>
-        <button id="editModeBtn" type="button" class="small">관리자 모드</button>
-        <button id="saveBtn" type="button" class="small success edit-only">저장</button>
-      </div>
-    </div>
-    <div class="header-controls">
-      <label for="dateInput" style="font-size:12px;">기준일</label>
-      <input id="dateInput" type="date" readonly />
-      <button id="openCalBtn" type="button" class="small">달력</button>
-      <input id="searchInput" type="search" placeholder="검색(회의명, 부서, 장소, 방송내용)" style="flex:1; min-width:180px;" />
-      <button id="refreshBtn" type="button" class="small primary">조회</button>
-    </div>
-  </header>
-
   <div class="container">
-    <div class="url-box admin-only">
-      <strong>Apps Script 웹앱 URL</strong>
-      <div class="url-row">
-        <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px;" />
-        <button id="saveUrlBtn" type="button" class="small primary">URL 저장</button>
-        <button id="resetUrlBtn" type="button" class="small">기본값</button>
-      </div>
-      <div style="margin-top:10px;"><strong>디스코드 알림 채널 초대 링크</strong></div>
-      <div class="url-row">
-        <input id="discordUrlInput" type="url" placeholder="https://discord.gg/4gQ8XdRuD" style="flex:1; min-width:220px;" />
-        <button id="saveDiscordUrlBtn" type="button" class="small primary">링크 저장</button>
-      </div>
-    </div>
-
-    <div class="status-bar">
-      <div id="statusText">불러오는 중...</div>
-      <div id="countText"></div>
-    </div>
-
-    <div class="vision-box">
-      <strong>일정표 파일 / 사진 자동 채우기</strong>
-      <div class="vision-row">
-        <button id="loadFileBtn" type="button" class="small">불러오기</button>
-        <input id="scheduleImgInput" type="file" accept="image/*,.xlsx,.xls,.csv" style="display:none;" />
-        <span id="pickedFileName" class="picked-file-name">선택된 파일 없음 (사진/엑셀)</span>
-        <button id="parseImgBtn" type="button" class="small primary">파일 업로드</button>
-        <button id="openCameraBtn" type="button" class="small">실시간 촬영</button>
-        <span id="visionStatus" style="color:var(--muted);"></span>
+    <!-- 상단 헤더 -->
+    <div class="topbar">
+      <div class="title-wrap">
+        <h1>주요 회의(행사)일정 및 전관방송 현황</h1>
+        <div class="sub" id="subtitleText">날짜별 회의·행사 지원 및 전관방송 안내 관리</div>
       </div>
 
-      <div id="capturePreviewWrap" class="capture-preview-wrap">
-        <img id="capturePreviewImg" alt="실시간 캡처 미리보기" />
-        <span id="captureMetaText" style="color:var(--muted);"></span>
-        <button id="clearCaptureBtn" type="button" class="small danger">캡처 지우기</button>
-      </div>
-
-      <div id="cameraBox" class="camera-box">
-        <div class="camera-stage">
-          <video id="cameraVideo" autoplay playsinline muted></video>
-          <div class="camera-guide-overlay" aria-hidden="true">
-            <div class="camera-guide-label">가이드라인에 맞춰주세요</div>
-            <div class="camera-guide-frame"></div>
-          </div>
+      <div class="controls">
+        <div class="date-box">
+          <button type="button" class="btn btn-sm" id="prevDayBtn" title="이전 날">◀</button>
+          <input type="date" id="datePicker" />
+          <button type="button" class="btn btn-sm" id="nextDayBtn" title="다음 날">▶</button>
+          <button type="button" class="btn btn-sm" id="todayBtn">오늘</button>
+          <button type="button" class="btn btn-sm" id="calendarBtn">달력</button>
         </div>
-        <div class="camera-actions">
-          <button id="snapCameraBtn" type="button" class="small success">이 화면 캡처</button>
-          <button id="closeCameraBtn" type="button" class="small danger">카메라 닫기</button>
-        </div>
+
+        <button type="button" class="btn" id="refreshBtn">새로고침</button>
+        <button type="button" class="btn" id="excelBtn">엑셀 다운로드</button>
+        <span class="admin-badge" id="adminBadge">조회 모드</span>
+        <button type="button" class="btn btn-warn-soft" id="adminToggleBtn">관리자 모드</button>
+        <button type="button" class="btn btn-primary" id="parseModalBtn" style="display:none;">일정 텍스트/이미지 입력</button>
+        <button type="button" class="btn btn-success" id="saveBtn" style="display:none;">저장</button>
       </div>
-      <canvas id="workCanvas" style="display:none;"></canvas>
     </div>
 
-    <div class="tabs">
-      <button id="tabMeetings" type="button" class="tab-btn active">주요 회의(행사)일정</button>
-      <button id="tabBroadcasts" type="button" class="tab-btn">전관방송</button>
+    <!-- 검색/필터 바 -->
+    <div class="filter-bar">
+      <div class="filter-left">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="회의장소, 회의제목, 주관부서, 담당자, 방송내용 검색..."
+        />
+        <label style="font-size:13px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="avOnlyCheckbox" />
+          영상/음향 지원만 보기
+        </label>
+      </div>
+      <div class="stats" id="statsText">회의 0건 · 전관방송 0건</div>
     </div>
 
-    <section id="panelMeetings" class="panel active">
-      <div class="panel-head">
-        <div class="panel-title">주요 회의(행사)일정</div>
-        <button id="addMeetingBtn" type="button" class="small edit-only">+ 회의 행 추가</button>
+    <!-- 1. 주요 회의(행사)일정 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          주요 회의(행사)일정
+          <span class="count-pill" id="meetingCountPill">0</span>
+        </h2>
+        <div id="meetingAdminActions" style="display:none;">
+          <button type="button" class="btn btn-sm btn-primary" id="addMeetingBtn">+ 회의 행 추가</button>
+        </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="meetingTable">
           <thead>
             <tr>
-              <th class="col-date">날짜</th>
+              <th class="col-narrow">날짜</th>
               <th class="col-narrow">연번</th>
-              <th class="col-room">회의장소</th>
-              <th class="col-duration">회의시간</th>
-              <th>시작시각</th>
+              <th>회의장소</th>
+              <th class="col-time">회의시간</th>
+              <th class="col-time">시작시각</th>
               <th>유지보수업체</th>
               <th>점검자</th>
-              <th class="col-title">회의제목</th>
-              <th class="col-dept">주관부서</th>
+              <th>회의제목</th>
+              <th>주관부서</th>
               <th>담당자</th>
               <th>행정전화</th>
-              <th>참석인원</th>
+              <th class="col-num">참석인원</th>
               <th>영상음향지원</th>
-              <th class="edit-only-cell">도면</th>
-              <th class="col-narrow edit-only-cell">삭제</th>
+              <th>도면</th>
+              <th class="col-action admin-only-col" style="display:none;">삭제</th>
             </tr>
           </thead>
-          <tbody id="meetingsBody"></tbody>
+          <tbody id="meetingTbody">
+            <tr><td colspan="15" class="empty-row">불러오는 중...</td></tr>
+          </tbody>
         </table>
       </div>
-      <input id="floorPlanFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
-    </section>
+    </div>
 
-    <section id="panelBroadcasts" class="panel">
-      <div class="panel-head">
-        <div class="panel-title-wrap">
-          <div class="panel-title">전관방송</div>
-          <button id="discordJoinBtn" type="button" class="small discord">디스코드 알림 채널 가입</button>
-        </div>
-        <div class="panel-actions">
-          <button id="addBroadcastBtn" type="button" class="small edit-only">+ 방송 행 추가</button>
+    <!-- 2. 전관방송 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          전관방송
+          <span class="count-pill" id="broadcastCountPill">0</span>
+        </h2>
+        <div id="broadcastAdminActions" style="display:none;">
+          <button type="button" class="btn btn-sm btn-primary" id="addBroadcastBtn">+ 방송 행 추가</button>
         </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="broadcastTable">
           <thead>
             <tr>
-              <th class="col-date">날짜</th>
-              <th class="col-narrow">순번</th>
-              <th>방송시각</th>
-              <th class="col-dept">요청부서</th>
-              <th class="col-bcast-title">방송내용</th>
+              <th class="col-narrow">날짜</th>
+              <th class="col-narrow">연번</th>
+              <th class="col-time">방송시각</th>
+              <th>방송내용</th>
               <th>비고</th>
-              <th class="col-narrow edit-only-cell">삭제</th>
+              <th class="col-action admin-only-col" style="display:none;">삭제</th>
             </tr>
           </thead>
-          <tbody id="broadcastsBody"></tbody>
+          <tbody id="broadcastTbody">
+            <tr><td colspan="6" class="empty-row">불러오는 중...</td></tr>
+          </tbody>
         </table>
       </div>
-    </section>
+    </div>
   </div>
 
-  <div id="qrModal" class="modal-backdrop">
-    <div class="modal qr-modal">
-      <h2>프로그램 QR 공유</h2>
-      <div style="font-size:12px; color:var(--muted);">모바일 카메라로 스캔해 일정 조회 화면으로 이동합니다.</div>
-      <div class="qr-img-box">
-        <img id="qrCodeImg" alt="프로그램 QR 공유 코드" />
+  <!-- 토스트 메시지 -->
+  <div class="status-toast" id="toast"></div>
+
+  <!-- 관리자 PIN 모달 -->
+  <div class="modal-backdrop" id="pinModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>관리자 PIN 입력</h3>
+        <button type="button" class="btn btn-sm" data-close="pinModal">✕</button>
       </div>
-      <div id="qrUrlText" class="qr-url-text"></div>
-      <div class="modal-actions" style="justify-content:center;">
-        <button id="copyQrUrlBtn" type="button" class="small primary">주소 복사</button>
-        <button id="closeQrBtn" type="button" class="small">닫기</button>
+      <div class="modal-body">
+        <div class="help-text">편집, AI 일정 입력, 저장 기능을 사용하려면 관리자 PIN을 입력하세요.</div>
+        <input type="password" id="pinInput" class="cell-input" placeholder="PIN 번호 입력" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="pinModal">취소</button>
+        <button type="button" class="btn btn-primary" id="pinSubmitBtn">확인</button>
       </div>
     </div>
   </div>
 
-  <div id="calendarModal" class="modal-backdrop">
-    <div class="modal cal-modal">
-      <div class="cal-header">
-        <button id="prevMonthBtn" type="button" class="small">◀</button>
-        <div id="calMonthTitle" class="cal-title">2026년 12월</div>
-        <button id="nextMonthBtn" type="button" class="small">▶</button>
-      </div>
-      <div id="calStatus" style="font-size:11px; color:var(--muted); margin-bottom:6px;"></div>
-      <div class="cal-grid" id="calDowRow">
-        <div class="cal-dow">일</div>
-        <div class="cal-dow">월</div>
-        <div class="cal-dow">화</div>
-        <div class="cal-dow">수</div>
-        <div class="cal-dow">목</div>
-        <div class="cal-dow">금</div>
-        <div class="cal-dow">토</div>
-      </div>
-      <div class="cal-grid" id="calDaysGrid"></div>
-      <div class="cal-legend">
-        <span><span class="cal-swatch-today"></span>오늘</span>
-        <span><span class="cal-swatch"></span>데이터 있음</span>
-      </div>
-      <div class="modal-actions">
-        <button id="closeCalBtn" type="button" class="small">닫기</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="pinModal" class="modal-backdrop">
+  <!-- 일정 텍스트/이미지 파싱 모달 -->
+  <div class="modal-backdrop" id="parseModal">
     <div class="modal">
-      <h2>관리자 모드 PIN 입력</h2>
-      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN 번호" style="width:100%;" />
-      <div class="modal-actions">
-        <button id="pinCancelBtn" type="button" class="small">취소</button>
-        <button id="pinConfirmBtn" type="button" class="small primary">확인</button>
+      <div class="modal-header">
+        <h3>일정 텍스트 / 이미지 자동 입력</h3>
+        <button type="button" class="btn btn-sm" data-close="parseModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-text">
+          공지 텍스트를 붙여넣거나 일정표 이미지를 선택/촬영하면 회의 일정과 전관방송 항목을 추출해 현재 날짜 목록에 추가합니다.
+        </div>
+        <textarea id="rawScheduleText" class="raw-input" placeholder="여기에 회의/행사/전관방송 일정 텍스트를 붙여넣으세요..."></textarea>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <input type="file" id="scheduleImageInput" accept="image/*" />
+          <button type="button" class="btn btn-sm" id="clearParseImageBtn">이미지 지우기</button>
+        </div>
+        <img id="scheduleImagePreview" class="preview-img" style="display:none;" alt="일정 이미지 미리보기" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="parseModal">닫기</button>
+        <button type="button" class="btn btn-primary" id="runParseBtn">추출 및 반영</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 배치도면 업로드 모달 -->
+  <div class="modal-backdrop" id="floorPlanModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>회의실 배치도면 업로드</h3>
+        <button type="button" class="btn btn-sm" data-close="floorPlanModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-text" id="floorPlanTargetLabel">대상 회의 선택 중...</div>
+        <input type="file" id="floorPlanFileInput" accept="image/*" />
+        <div class="help-text">긴 변 최대 1800px, JPEG 품질 0.85로 자동 압축 후 업로드됩니다.</div>
+        <img id="floorPlanPreview" class="preview-img" style="display:none;" alt="도면 미리보기" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger-soft" id="clearFloorPlanBtn">도면 제거</button>
+        <button type="button" class="btn" data-close="floorPlanModal">취소</button>
+        <button type="button" class="btn btn-primary" id="uploadFloorPlanBtn">업로드</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 월간 달력 모달 -->
+  <div class="modal-backdrop" id="calendarModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="btn btn-sm" id="calPrevMonthBtn">◀</button>
+          <h3 id="calMonthTitle">2026년 12월</h3>
+          <button type="button" class="btn btn-sm" id="calNextMonthBtn">▶</button>
+        </div>
+        <button type="button" class="btn btn-sm" data-close="calendarModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="cal-grid" id="calDowGrid"></div>
+        <div class="cal-grid" id="calDaysGrid"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="calendarModal">닫기</button>
       </div>
     </div>
   </div>
 
   <script>
-    const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
-    const APP_SHARE_URL = 'https://mycol200020-max.github.io/chungnam89/';
-    const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/4gQ8XdRuD';
-    const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
-    const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
+    // =========================================================================
+    // 설정 및 전역 상태
+    // =========================================================================
+    const APPS_SCRIPT_URL = ""; // 배포된 Google Apps Script 웹앱 URL을 입력하세요.
 
     const state = {
-      date: '',
-      isEditing: false,
-      pin: '',
-      activeTab: 'meetings',
-      query: '',
-      data: { broadcasts: [], meetings: [] },
-      liveCapture: null,
-      cameraStream: null,
-      floorPlanTargetIdx: null,
-      calYear: 2026,
-      calMonth: 12,
-      monthDataDates: new Set(),
-      monthCache: {}
+      date: getTodayStr(),
+      isAdmin: false,
+      adminPin: "",
+      meetings: [],
+      broadcasts: [],
+      search: "",
+      avOnly: false,
+      floorPlanTargetIndex: null,
+      floorPlanDataUrl: "",
+      scheduleImageDataUrl: "",
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth() + 1,
+      calActiveDates: new Set()
     };
 
-    let isParsingSchedule = false;
-    let isDirtySchedule = false;
-
-    function markDirty(dirty = true) {
-      isDirtySchedule = dirty;
-    }
-
-    function confirmDiscardIfDirty() {
-      if (!isDirtySchedule) return true;
-      return window.confirm('저장하지 않은 변경/업로드 내용이 있습니다. 그대로 이동할까요?');
-    }
-
-    function getWebAppUrl() {
-      const inp = document.getElementById('webAppUrlInput');
-      const fromInput = inp ? inp.value.trim() : '';
-      if (fromInput) return fromInput;
-      return (localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL).trim();
-    }
-
-    function getDiscordInviteUrl() {
-      const inp = document.getElementById('discordUrlInput');
-      const fromInput = inp ? inp.value.trim() : '';
-      if (fromInput) return fromInput;
-      return (localStorage.getItem(STORAGE_KEY_DISCORD_URL) || DEFAULT_DISCORD_INVITE_URL).trim();
-    }
-
-    function handleDiscordJoinClick() {
-      const url = getDiscordInviteUrl();
-      if (!url) {
-        setStatus('디스코드 초대 링크가 비어 있습니다.', 'err');
-        return;
-      }
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-
-    function todayLocalStr() {
+    // =========================================================================
+    // 유틸리티
+    // =========================================================================
+    function getTodayStr() {
       const now = new Date();
       const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
       return `${y}-${m}-${d}`;
     }
 
-    function isVipRow(m) {
-      const text = `${m.attendees || ''} ${m.title || ''} ${m.dept || ''}`;
-      return text.includes('지사') || text.includes('부지사') || text.includes('실장') || text.includes('VIP');
+    function shiftDateStr(dateStr, deltaDays) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      const ny = dt.getFullYear();
+      const nm = String(dt.getMonth() + 1).padStart(2, "0");
+      const nd = String(dt.getDate()).padStart(2, "0");
+      return `${ny}-${nm}-${nd}`;
     }
 
-    function isCouncilRow(m) {
-      const text = `${m.seq || ''} ${m.room || ''} ${m.title || ''} ${m.dept || ''} ${m.equip || ''}`;
-      return /[\u2460-\u2473\u3251-\u325F\u32B1-\u32BF]/.test(text);
+    function formatShortDate(dateStr) {
+      if (!dateStr) return "";
+      const parts = dateStr.split("-");
+      return parts.length === 3 ? `${parts[1]}-${parts[2]}` : dateStr;
     }
 
-    function isBriefingRoomRow(m) {
-      return /브리핑\s*룸/i.test(String(m.room || ''));
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    function isNoSoundRow(m) {
-      return /음향\s*지원\s*없음/.test(String(m.equip || ''));
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.className = "status-toast show" + (isError ? " error" : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.className = "status-toast";
+      }, 2800);
     }
 
-    function getMeetingRowClass(m) {
-      if (isCouncilRow(m)) return 'council-row';
-      if (isBriefingRoomRow(m)) return 'briefing-row';
-      if (isNoSoundRow(m)) return 'no-sound-row';
-      if (isVipRow(m)) return 'vip-row';
-      return '';
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
     }
 
-    function hasFloorPlan(m) {
-      const url = String((m && m.floorPlanUrl) || '').trim();
-      return Boolean(url) && url.toLowerCase() !== 'undefined' && url.toLowerCase() !== 'null';
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
     }
 
-    function openFloorPlanModal(m) {
-      const url = String((m && m.floorPlanUrl) || '').trim();
-      if (!url || url.toLowerCase() === 'undefined' || url.toLowerCase() === 'null') return;
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-
-    function triggerFloorPlanUpload(idx) {
-      state.floorPlanTargetIdx = idx;
-      const inp = document.getElementById('floorPlanFileInput');
-      if (inp) {
-        inp.value = '';
-        inp.click();
-      }
-    }
-
-    function clearFloorPlan(idx) {
-      const meeting = state.data.meetings[idx];
-      if (!meeting) return;
-      if (!window.confirm(`${meeting.room || '해당 회의실'}의 등록된 도면을 삭제할까요?`)) return;
-      meeting.floorPlanUrl = '';
-      markDirty(true);
-      renderMeetings();
-      setStatus(`${meeting.room || '회의실'} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
-    }
-
-    async function handleFloorPlanFileSelected(e) {
-      const file = e.target.files && e.target.files[0];
-      const idx = state.floorPlanTargetIdx;
-      if (!file || idx === null || !state.data.meetings[idx]) return;
-
-      const webAppUrl = getWebAppUrl();
-      if (!webAppUrl) {
-        setStatus('Apps Script 웹앱 URL이 설정되지 않았습니다.', 'err');
-        return;
-      }
-
-      const meeting = state.data.meetings[idx];
-      const targetDate = meeting.date || document.getElementById('dateInput')?.value || state.date || todayLocalStr();
-      setStatus(`${meeting.room || '회의실'} 도면 업로드 중...`);
-
-      try {
-        const compressed = await fileToCompressedJpeg(file, 1800, 0.85);
-        const res = await fetch(webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'uploadFloorPlan',
-            date: targetDate,
-            room: meeting.room || '회의실',
-            mimeType: compressed.mimeType,
-            imageBase64: compressed.base64
-          })
-        });
-        const json = await res.json();
-        if (!json.ok || !json.imageUrl) {
-          throw new Error(json.error || '도면 업로드 실패');
-        }
-
-        state.data.meetings[idx].floorPlanUrl = json.imageUrl;
-        markDirty(true);
-        renderMeetings();
-        setStatus('도면 업로드 완료 — [저장]을 눌러 시트에 반영하세요.', 'ok');
-      } catch (err) {
-        setStatus(`도면 업로드 오류: ${err.message}`, 'err');
-      } finally {
-        state.floorPlanTargetIdx = null;
-      }
-    }
-
-    function isIptvRow(b) {
-      const text = `${b.title || ''} ${b.note || ''} ${b.dept || ''}`;
-      return /IPTV\s*-?\s*\d+/i.test(text) || /IP\s*티비\s*-?\s*\d+/i.test(text);
-    }
-
-    function matchesQuery(obj) {
-      if (!state.query) return true;
-      const q = state.query.toLowerCase();
-      return Object.values(obj).some(v => String(v || '').toLowerCase().includes(q));
-    }
-
-    function setStatus(msg, type) {
-      const el = document.getElementById('statusText');
-      if (!el) return;
-      el.textContent = msg;
-      el.className = type === 'ok' ? 'msg-ok' : (type === 'err' ? 'msg-err' : '');
-    }
-
-    function updateCounts() {
-      const mCnt = state.data.meetings.length;
-      const bCnt = state.data.broadcasts.length;
-      const el = document.getElementById('countText');
-      if (el) el.textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
-    }
-
-    function renderMeetings() {
-      const tbody = document.getElementById('meetingsBody');
-      if (!tbody) return;
-      tbody.innerHTML = '';
-      let renderedCount = 0;
-
-      state.data.meetings.forEach((m, idx) => {
-        if (!state.isEditing && !matchesQuery(m)) return;
-        renderedCount += 1;
-        const tr = document.createElement('tr');
-        const council = isCouncilRow(m);
-        const briefing = !council && isBriefingRoomRow(m);
-        const noSound = !council && !briefing && isNoSoundRow(m);
-        const vip = !council && !briefing && !noSound && isVipRow(m);
-        tr.className = getMeetingRowClass(m);
-
-        if (!state.isEditing) {
-          const floorPlanFlag = hasFloorPlan(m);
-          const floorPlanBadge = floorPlanFlag ? '<span class="floorplan-badge">도면있음</span>' : '';
-          const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
-          const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
-          const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
-          const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
-          const roomHtml = floorPlanFlag
-            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 새창 보기">${m.room || ''}${floorPlanBadge}</span>`
-            : `${m.room || ''}`;
-
-          tr.innerHTML = `
-            <td class="col-date">${m.date || state.date}</td>
-            <td class="col-narrow">${m.seq || (idx + 1)}</td>
-            <td class="col-room">${roomHtml}</td>
-            <td class="col-duration">${m.duration || ''}</td>
-            <td>${m.time || ''}</td>
-            <td>${m.vendor || ''}</td>
-            <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
-            <td class="col-dept">${m.dept || ''}</td>
-            <td>${m.handler || ''}</td>
-            <td>${m.phone || ''}</td>
-            <td>${m.attendees || ''}</td>
-            <td>${m.equip || ''}</td>
-          `;
-          if (floorPlanFlag) {
-            tr.querySelector('[data-floorplan-idx]')?.addEventListener('click', () => openFloorPlanModal(m));
-          }
-        } else {
-          const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
-          fields.forEach(f => {
-            const td = document.createElement('td');
-            if (f === 'date') td.className = 'col-date';
-            if (f === 'seq') td.className = 'col-narrow';
-            if (f === 'room') td.className = 'col-room';
-            if (f === 'duration') td.className = 'col-duration';
-            if (f === 'title') td.className = 'col-title';
-            if (f === 'dept') td.className = 'col-dept';
-            const inp = document.createElement('input');
-            inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
-            inp.addEventListener('input', e => {
-              state.data.meetings[idx][f] = e.target.value;
-              tr.className = getMeetingRowClass(state.data.meetings[idx]);
-              markDirty(true);
-            });
-            td.appendChild(inp);
-            tr.appendChild(td);
-          });
-
-          const fpTd = document.createElement('td');
-          fpTd.className = 'edit-only-cell';
-          fpTd.style.whiteSpace = 'nowrap';
-          const fpStack = document.createElement('div');
-          fpStack.className = 'floorplan-cell-stack';
-
-          const fpBtn = document.createElement('button');
-          fpBtn.type = 'button';
-          fpBtn.className = 'small';
-          fpBtn.textContent = '도면';
-          fpBtn.title = hasFloorPlan(m) ? '도면 교체' : '도면 등록';
-          fpBtn.addEventListener('click', () => triggerFloorPlanUpload(idx));
-          fpStack.appendChild(fpBtn);
-
-          if (hasFloorPlan(m)) {
-            const fpDelBtn = document.createElement('button');
-            fpDelBtn.type = 'button';
-            fpDelBtn.className = 'small danger';
-            fpDelBtn.textContent = '삭제';
-            fpDelBtn.title = '등록된 도면 삭제';
-            fpDelBtn.addEventListener('click', () => clearFloorPlan(idx));
-            fpStack.appendChild(fpDelBtn);
-          }
-
-          fpTd.appendChild(fpStack);
-          tr.appendChild(fpTd);
-
-          const delTd = document.createElement('td');
-          delTd.className = 'col-narrow edit-only-cell';
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'small danger';
-          delBtn.textContent = 'X';
-          delBtn.addEventListener('click', () => {
-            state.data.meetings.splice(idx, 1);
-            markDirty(true);
-            renderMeetings();
-            updateCounts();
-          });
-          delTd.appendChild(delBtn);
-          tr.appendChild(delTd);
-        }
-        tbody.appendChild(tr);
-      });
-
-      if (!state.isEditing && state.query && state.data.meetings.length > 0 && renderedCount === 0) {
-        const emptyTr = document.createElement('tr');
-        emptyTr.className = 'empty-row';
-        emptyTr.innerHTML = `<td colspan="13">"${state.query}" 검색 결과가 없습니다.</td>`;
-        tbody.appendChild(emptyTr);
-      }
-    }
-
-    function renderBroadcasts() {
-      const tbody = document.getElementById('broadcastsBody');
-      if (!tbody) return;
-      tbody.innerHTML = '';
-      let renderedCount = 0;
-
-      state.data.broadcasts.forEach((b, idx) => {
-        if (!state.isEditing && !matchesQuery(b)) return;
-        renderedCount += 1;
-        const tr = document.createElement('tr');
-        const iptv = isIptvRow(b);
-        if (iptv) tr.className = 'iptv-row';
-
-        if (!state.isEditing) {
-          const iptvBadge = iptv ? '<span class="iptv-badge">IPTV 송출</span>' : '';
-          tr.innerHTML = `
-            <td class="col-date">${b.date || state.date}</td>
-            <td class="col-narrow">${b.seq || (idx + 1)}</td>
-            <td>${b.time || ''}</td>
-            <td class="col-dept">${b.dept || ''}</td>
-            <td class="col-bcast-title">${b.title || ''}${iptvBadge}</td>
-            <td>${b.note || ''}</td>
-          `;
-        } else {
-          const fields = ['date', 'seq', 'time', 'dept', 'title', 'note'];
-          fields.forEach(f => {
-            const td = document.createElement('td');
-            if (f === 'date') td.className = 'col-date';
-            if (f === 'seq') td.className = 'col-narrow';
-            if (f === 'dept') td.className = 'col-dept';
-            if (f === 'title') td.className = 'col-bcast-title';
-            const inp = document.createElement('input');
-            inp.value = f === 'date' ? (b.date || state.date) : (b[f] || '');
-            inp.addEventListener('input', e => {
-              state.data.broadcasts[idx][f] = e.target.value;
-              if (f === 'title' || f === 'note' || f === 'dept') {
-                tr.classList.toggle('iptv-row', isIptvRow(state.data.broadcasts[idx]));
-              }
-              markDirty(true);
-            });
-            td.appendChild(inp);
-            tr.appendChild(td);
-          });
-          const delTd = document.createElement('td');
-          delTd.className = 'col-narrow edit-only-cell';
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'small danger';
-          delBtn.textContent = 'X';
-          delBtn.addEventListener('click', () => {
-            state.data.broadcasts.splice(idx, 1);
-            markDirty(true);
-            renderBroadcasts();
-            updateCounts();
-          });
-          delTd.appendChild(delBtn);
-          tr.appendChild(delTd);
-        }
-        tbody.appendChild(tr);
-      });
-
-      if (!state.isEditing && state.query && state.data.broadcasts.length > 0 && renderedCount === 0) {
-        const emptyTr = document.createElement('tr');
-        emptyTr.className = 'empty-row';
-        emptyTr.innerHTML = `<td colspan="6">"${state.query}" 검색 결과가 없습니다.</td>`;
-        tbody.appendChild(emptyTr);
-      }
-    }
-
-    function renderAll() {
-      renderMeetings();
-      renderBroadcasts();
-      updateCounts();
-    }
-
-    function renderCustomCalendar() {
-      const titleEl = document.getElementById('calMonthTitle');
-      const gridEl = document.getElementById('calDaysGrid');
-      const statusEl = document.getElementById('calStatus');
-      if (!titleEl || !gridEl) return;
-
-      const y = state.calYear;
-      const m = state.calMonth;
-      titleEl.textContent = `${y}년 ${m}월`;
-
-      const firstDow = new Date(y, m - 1, 1).getDay();
-      const lastDay = new Date(y, m, 0).getDate();
-      const todayStr = todayLocalStr();
-      const selectedDate = document.getElementById('dateInput')?.value || state.date || '';
-
-      gridEl.innerHTML = '';
-      for (let i = 0; i < firstDow; i++) {
-        const emptyBtn = document.createElement('button');
-        emptyBtn.type = 'button';
-        emptyBtn.className = 'cal-day empty';
-        emptyBtn.disabled = true;
-        gridEl.appendChild(emptyBtn);
-      }
-
-      for (let day = 1; day <= lastDay; day++) {
-        const mm = String(m).padStart(2, '0');
-        const dd = String(day).padStart(2, '0');
-        const ymd = `${y}-${mm}-${dd}`;
-        const hasData = state.monthDataDates.has(ymd);
-        const isToday = ymd === todayStr;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cal-day';
-        if (hasData) btn.classList.add('has-data');
-        if (isToday) btn.classList.add('is-today');
-        if (ymd === selectedDate) btn.classList.add('selected');
-        btn.textContent = String(day);
-        btn.addEventListener('click', () => {
-          if (!confirmDiscardIfDirty()) return;
-          const dateInp = document.getElementById('dateInput');
-          if (dateInp) dateInp.value = ymd;
-          document.getElementById('calendarModal')?.classList.remove('open');
-          loadSchedule();
-        });
-        gridEl.appendChild(btn);
-      }
-
-      if (statusEl) {
-        statusEl.textContent = `데이터 있는 날짜 ${state.monthDataDates.size}일 표시됨`;
-      }
-    }
-
-    async function loadMonthDataDates(year, month, forceRefresh = false, retryCount = 1) {
-      const statusEl = document.getElementById('calStatus');
-      const webAppUrl = getWebAppUrl();
-      const ym = `${year}-${String(month).padStart(2, '0')}`;
-
-      if (!forceRefresh && Array.isArray(state.monthCache[ym])) {
-        state.monthDataDates = new Set(state.monthCache[ym]);
-        renderCustomCalendar();
-        return;
-      }
-
-      if (!webAppUrl) {
-        if (statusEl) statusEl.textContent = '웹앱 URL이 설정되지 않았습니다.';
-        return;
-      }
-      if (statusEl) statusEl.textContent = `${ym} 일정 보유 날짜 조회 중...`;
-
-      try {
-        const url = `${webAppUrl}?action=getDatesByMonth&month=${encodeURIComponent(ym)}&_cb=${Date.now()}`;
-        const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
-        const json = await res.json();
-        const list = Array.isArray(json.dates) ? json.dates : (Array.isArray(json.data?.dates) ? json.data.dates : []);
-        const cleanList = list.map(String);
-        state.monthCache[ym] = cleanList;
-
-        if (state.calYear === year && state.calMonth === month) {
-          state.monthDataDates = new Set(cleanList);
-          renderCustomCalendar();
-        }
-      } catch (err) {
-        if (retryCount > 0) {
-          await new Promise(r => setTimeout(r, 400));
-          return loadMonthDataDates(year, month, forceRefresh, retryCount - 1);
-        }
-        if (statusEl) statusEl.textContent = `날짜 목록 조회 실패: ${err.message}`;
-      }
-    }
-
-    function openCustomCalendar() {
-      const baseDate = document.getElementById('dateInput')?.value || state.date || todayLocalStr();
-      const parts = baseDate.split('-');
-      state.calYear = Number(parts[0]) || 2026;
-      state.calMonth = Number(parts[1]) || 12;
-      const ym = `${state.calYear}-${String(state.calMonth).padStart(2, '0')}`;
-      state.monthDataDates = new Set(state.monthCache[ym] || []);
-      renderCustomCalendar();
-      document.getElementById('calendarModal')?.classList.add('open');
-      loadMonthDataDates(state.calYear, state.calMonth, false, 1);
-    }
-
-    async function loadSchedule() {
-      if (!confirmDiscardIfDirty()) return;
-      const webAppUrl = getWebAppUrl();
-      if (!webAppUrl) {
-        setStatus('Apps Script 웹앱 URL을 입력하세요.', 'err');
-        return;
-      }
-      const targetDate = document.getElementById('dateInput').value || todayLocalStr();
-      state.date = targetDate;
-      setStatus(`${targetDate} 일정 조회 중...`);
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
-
-      try {
-        const url = `${webAppUrl}?action=getByDate&date=${encodeURIComponent(targetDate)}&_cb=${Date.now()}`;
-        const res = await fetch(url, {
-          signal: controller.signal,
-          cache: 'no-store'
-        });
-        clearTimeout(timer);
-
-        const json = await res.json();
-        if (json.ok === false) throw new Error(json.error || '조회 실패');
-
-        const payload = json.data || json;
-        state.data.meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
-        state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
-
-        markDirty(false);
-        renderAll();
-        setStatus(`${targetDate} 기준 조회 완료`, 'ok');
-      } catch (err) {
-        clearTimeout(timer);
-        const msg = err.name === 'AbortError' ? '응답 시간 초과 (10초)' : err.message;
-        setStatus(`조회 오류: ${msg}`, 'err');
-      }
-    }
-
-    async function saveSchedule() {
-      const webAppUrl = getWebAppUrl();
-      if (!webAppUrl) {
-        setStatus('Apps Script 웹앱 URL을 입력하세요.', 'err');
-        return;
-      }
-      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-      setStatus(`${targetDate} 저장 중...`);
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-
-      try {
-        const res = await fetch(webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            action: 'saveByDate',
-            pin: state.pin,
-            date: targetDate,
-            broadcasts: state.data.broadcasts,
-            meetings: state.data.meetings
-          })
-        });
-        clearTimeout(timer);
-
-        const json = await res.json();
-        if (json.ok === false) throw new Error(json.error || '저장 실패');
-
-        markDirty(false);
-        const [sy, sm] = targetDate.split('-');
-        if (sy && sm) delete state.monthCache[`${sy}-${sm}`];
-
-        setStatus(json.message || `${targetDate} 저장 완료`, 'ok');
-        state.isEditing = false;
-        document.body.classList.remove('editing');
-        const editBtn = document.getElementById('editModeBtn');
-        if (editBtn) editBtn.textContent = '관리자 모드';
-        await loadSchedule();
-        if (sy && sm) await loadMonthDataDates(Number(sy), Number(sm), true, 1);
-      } catch (err) {
-        clearTimeout(timer);
-        const msg = err.name === 'AbortError' ? '응답 시간 초과 (12초)' : err.message;
-        setStatus(`저장 오류: ${msg}`, 'err');
-      }
-    }
-
-    function stopCameraStream() {
-      if (state.cameraStream) {
-        state.cameraStream.getTracks().forEach(t => t.stop());
-        state.cameraStream = null;
-      }
-      const video = document.getElementById('cameraVideo');
-      if (video) video.srcObject = null;
-      document.getElementById('cameraBox')?.classList.remove('open');
-    }
-
-    async function openCamera() {
-      const vStatus = document.getElementById('visionStatus');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (vStatus) vStatus.textContent = '이 브라우저는 실시간 카메라를 지원하지 않습니다. (HTTPS 확인)';
-        return;
-      }
-      try {
-        stopCameraStream();
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 2560 },
-            height: { ideal: 1440 }
-          },
-          audio: false
-        });
-        state.cameraStream = stream;
-        const video = document.getElementById('cameraVideo');
-        video.srcObject = stream;
-        document.getElementById('cameraBox')?.classList.add('open');
-        if (vStatus) vStatus.textContent = '카메라 연결됨 — [이 화면 캡처]를 누르세요 (파일 미저장)';
-      } catch (err) {
-        if (vStatus) vStatus.textContent = `카메라 열기 실패: ${err.message}`;
-      }
-    }
-
-    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = 2400, quality = 0.90) {
-      const canvas = document.getElementById('workCanvas');
-      const scale = srcW > maxWidth ? maxWidth / srcW : 1;
-      const w = Math.max(1, Math.round(srcW * scale));
-      const h = Math.max(1, Math.round(srcH * scale));
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(sourceEl, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', quality);
-      return {
-        mimeType: 'image/jpeg',
-        base64: dataUrl.split(',')[1],
-        dataUrl,
-        width: w,
-        height: h
-      };
-    }
-
-    function setLiveCapturePreview(payload) {
-      state.liveCapture = payload;
-      const wrap = document.getElementById('capturePreviewWrap');
-      const img = document.getElementById('capturePreviewImg');
-      const meta = document.getElementById('captureMetaText');
-      if (img) img.src = payload.dataUrl;
-      if (meta) meta.textContent = `메모리 캡처 완료 (${payload.width}x${payload.height}, 파일 저장 안 됨)`;
-      if (wrap) wrap.classList.add('open');
-    }
-
-    function clearLiveCapture() {
-      state.liveCapture = null;
-      const wrap = document.getElementById('capturePreviewWrap');
-      const img = document.getElementById('capturePreviewImg');
-      const meta = document.getElementById('captureMetaText');
-      if (img) img.src = '';
-      if (meta) meta.textContent = '';
-      if (wrap) wrap.classList.remove('open');
-    }
-
-    function updatePickedFileLabel() {
-      const fileInput = document.getElementById('scheduleImgInput');
-      const label = document.getElementById('pickedFileName');
-      const file = fileInput?.files?.[0];
-      if (label) {
-        label.textContent = file ? file.name : '선택된 파일 없음 (사진/엑셀)';
-        label.title = file ? file.name : '';
-      }
-    }
-
-    function snapFromCamera() {
-      const video = document.getElementById('cameraVideo');
-      const vStatus = document.getElementById('visionStatus');
-      if (!video || !video.videoWidth || !video.videoHeight) {
-        if (vStatus) vStatus.textContent = '아직 영상 프레임이 준비되지 않았습니다.';
-        return;
-      }
-      const fileInput = document.getElementById('scheduleImgInput');
-      if (fileInput) fileInput.value = '';
-      updatePickedFileLabel();
-
-      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 2400, 0.90);
-      setLiveCapturePreview(captured);
-      stopCameraStream();
-      if (vStatus) vStatus.textContent = '캡처 완료 — [파일 업로드]를 누르세요.';
-    }
-
-    function fileToCompressedJpeg(file, maxWidth = 2400, quality = 0.90) {
+    // 이미지 리사이즈 및 JPEG 압축
+    function fileToCompressedJpeg(file, maxDim = 1800, quality = 0.85) {
       return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith("image/")) {
+          reject(new Error("이미지 파일만 선택할 수 있습니다."));
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
           img.onload = () => {
-            resolve(drawSourceToCompressedJpeg(img, img.naturalWidth || img.width, img.naturalHeight || img.height, maxWidth, quality));
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
           };
-          img.onerror = reject;
+          img.onerror = () => reject(new Error("이미지를 불러오지 못했습니다."));
           img.src = reader.result;
         };
-        reader.onerror = reject;
+        reader.onerror = () => reject(new Error("파일을 읽지 못했습니다."));
         reader.readAsDataURL(file);
       });
     }
 
-    function isSpreadsheetFile(file) {
-      if (!file) return false;
-      const name = String(file.name || '').toLowerCase();
-      return name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv');
-    }
-
-    function readSpreadsheetAsText(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = e => {
-          try {
-            const name = String(file.name || '').toLowerCase();
-            if (name.endsWith('.csv')) {
-              const decoder = new TextDecoder('utf-8');
-              resolve(`[CSV 파일: ${file.name}]\n${decoder.decode(e.target.result)}`);
-              return;
-            }
-            if (typeof XLSX === 'undefined') {
-              reject(new Error('엑셀 파서(SheetJS) 로딩 실패 — 네트워크 확인 필요'));
-              return;
-            }
-            const data = new Uint8Array(e.target.result);
-            const wb = XLSX.read(data, { type: 'array', raw: false });
-            const chunks = wb.SheetNames.map(sheetName => {
-              const ws = wb.Sheets[sheetName];
-              const csv = XLSX.utils.sheet_to_csv(ws, { FS: '\t', blankrows: false });
-              return `[시트: ${sheetName}]\n${csv}`;
-            });
-            resolve(chunks.join('\n\n'));
-          } catch (err) {
-            reject(err);
-          }
-        };
-        reader.onerror = reject;
-        reader.readAsArrayBuffer(file);
+    // =========================================================================
+    // API 통신
+    // =========================================================================
+    async function apiGet(params) {
+      if (!APPS_SCRIPT_URL) {
+        return { ok: true, meetings: [], broadcasts: [], dates: [] };
+      }
+      const url = new URL(APPS_SCRIPT_URL);
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) url.searchParams.set(k, v);
       });
+      const res = await fetch(url.toString(), { method: "GET" });
+      return res.json();
     }
 
-    function applyParsedSchedule(parsed, targetDate) {
-      state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => ({
-        id: `b_${i + 1}`,
-        date: targetDate,
-        seq: String(b.seq ?? (i + 1)).trim(),
-        time: String(b.time ?? '').trim(),
-        dept: String(b.dept ?? '').trim(),
-        title: String(b.title ?? '').trim(),
-        note: String(b.note ?? '').trim()
-      }));
-
-      state.data.meetings = (parsed.meetings || []).map((m, i) => ({
-        id: `m_${i + 1}`,
-        date: targetDate,
-        seq: String(m.seq ?? (i + 1)).trim(),
-        room: String(m.room ?? '').trim(),
-        duration: String(m.duration ?? '').trim(),
-        time: String(m.time ?? '').trim(),
-        vendor: String(m.vendor ?? '').trim(),
-        inspector: String(m.inspector ?? '').trim(),
-        title: String(m.title ?? '').trim(),
-        dept: String(m.dept ?? '').trim(),
-        handler: String(m.handler ?? '').trim(),
-        phone: String(m.phone ?? '').trim(),
-        attendees: String(m.attendees ?? '').trim(),
-        equip: String(m.equip ?? '').trim(),
-        floorPlanUrl: String(m.floorPlanUrl ?? '').trim()
-      }));
-    }
-
-    async function callScriptParseSchedule(payload) {
-      const webAppUrl = getWebAppUrl();
-      if (!webAppUrl) {
-        throw new Error('Apps Script 웹앱 URL이 설정되지 않았습니다.');
+    async function apiPost(payload) {
+      if (!APPS_SCRIPT_URL) {
+        return { ok: true };
       }
-      const res = await fetch(webAppUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'parseSchedule',
-          pin: state.pin,
-          ...payload
-        })
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
       });
-      const json = await res.json();
-      if (!json.ok) {
-        throw new Error(json.error || '일정 구조화 실패');
-      }
-      return json.data || { meetings: [], broadcasts: [] };
+      return res.json();
     }
 
-    async function parseScheduleImage() {
-      if (isParsingSchedule) return;
-      const fileInput = document.getElementById('scheduleImgInput');
-      const parseBtn = document.getElementById('parseImgBtn');
-      const file = fileInput.files && fileInput.files[0];
-      const vStatus = document.getElementById('visionStatus');
+    // =========================================================================
+    // 데이터 정규화 및 로드
+    // =========================================================================
+    function normalizeMeeting(item, idx, dateStr) {
+      return {
+        date: item.date || dateStr,
+        seq: item.seq ?? idx + 1,
+        room: item.room || "",
+        timeRange: item.timeRange || "",
+        startTime: item.startTime || "",
+        vendor: item.vendor || "",
+        inspector: item.inspector || "",
+        title: item.title || "",
+        dept: item.dept || "",
+        manager: item.manager || "",
+        phone: item.phone || "",
+        attendees: item.attendees ?? "",
+        avSupport: item.avSupport || "",
+        floorPlanUrl: item.floorPlanUrl || ""
+      };
+    }
 
-      if (!state.liveCapture && !file) {
-        vStatus.textContent = '실시간 촬영을 하거나 사진/엑셀 파일을 불러오세요.';
-        return;
-      }
+    function normalizeBroadcast(item, idx, dateStr) {
+      return {
+        date: item.date || dateStr,
+        seq: item.seq ?? idx + 1,
+        time: item.time || "",
+        content: item.content || "",
+        note: item.note || ""
+      };
+    }
 
-      const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
-
-      isParsingSchedule = true;
-      if (parseBtn) parseBtn.disabled = true;
+    async function loadByDate(dateStr) {
+      state.date = dateStr;
+      document.getElementById("datePicker").value = dateStr;
+      document.getElementById("subtitleText").textContent = `${dateStr} · 회의·행사 지원 및 전관방송 현황`;
 
       try {
-        let parsed = null;
-
-        if (!state.liveCapture && file && isSpreadsheetFile(file)) {
-          vStatus.textContent = '엑셀/CSV 파일 읽는 중...';
-          const sheetText = await readSpreadsheetAsText(file);
-          vStatus.textContent = '엑셀 일정 구조화 중...';
-          parsed = await callScriptParseSchedule({
-            date: targetDate,
-            sheetText
-          });
-        } else {
-          vStatus.textContent = '사진 분석 중...';
-          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 2400, 0.90);
-          parsed = await callScriptParseSchedule({
-            date: targetDate,
-            mimeType: imagePayload.mimeType || 'image/jpeg',
-            imageBase64: imagePayload.base64
-          });
+        const data = await apiGet({ action: "getByDate", date: dateStr });
+        if (data && data.ok === false) {
+          showToast(data.message || "데이터 조회 실패", true);
+          return;
         }
-
-        applyParsedSchedule(parsed, targetDate);
-
-        clearLiveCapture();
-        if (fileInput) fileInput.value = '';
-        updatePickedFileLabel();
-        markDirty(true);
+        state.meetings = (data.meetings || []).map((m, i) => normalizeMeeting(m, i, dateStr));
+        state.broadcasts = (data.broadcasts || []).map((b, i) => normalizeBroadcast(b, i, dateStr));
         renderAll();
-        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
       } catch (err) {
-        vStatus.textContent = `인식 실패: ${err.message}`;
-      } finally {
-        isParsingSchedule = false;
-        if (parseBtn) parseBtn.disabled = false;
+        showToast("데이터 불러오기 오류: " + err.message, true);
       }
     }
 
-    function openQrModal() {
-      const url = APP_SHARE_URL;
-      const imgEl = document.getElementById('qrCodeImg');
-      const textEl = document.getElementById('qrUrlText');
-      if (textEl) textEl.textContent = url;
-      if (imgEl) {
-        imgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(url)}`;
+    // =========================================================================
+    // 관리자 모드 전환
+    // =========================================================================
+    function applyAdminUi() {
+      const badge = document.getElementById("adminBadge");
+      const toggleBtn = document.getElementById("adminToggleBtn");
+      const parseBtn = document.getElementById("parseModalBtn");
+      const saveBtn = document.getElementById("saveBtn");
+      const mActions = document.getElementById("meetingAdminActions");
+      const bActions = document.getElementById("broadcastAdminActions");
+      const adminCols = document.querySelectorAll(".admin-only-col");
+
+      if (state.isAdmin) {
+        badge.textContent = "관리자 모드";
+        badge.classList.add("active");
+        toggleBtn.textContent = "조회 모드로 전환";
+        parseBtn.style.display = "inline-flex";
+        saveBtn.style.display = "inline-flex";
+        mActions.style.display = "inline-flex";
+        bActions.style.display = "inline-flex";
+        adminCols.forEach(el => (el.style.display = ""));
+      } else {
+        badge.textContent = "조회 모드";
+        badge.classList.remove("active");
+        toggleBtn.textContent = "관리자 모드";
+        parseBtn.style.display = "none";
+        saveBtn.style.display = "none";
+        mActions.style.display = "none";
+        bActions.style.display = "none";
+        adminCols.forEach(el => (el.style.display = "none"));
       }
-      document.getElementById('qrModal')?.classList.add('open');
     }
 
-    async function copyAppShareUrl() {
-      const url = APP_SHARE_URL;
-      try {
-        await navigator.clipboard.writeText(url);
-        setStatus('앱 접속 주소가 복사되었습니다.', 'ok');
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        setStatus('앱 접속 주소가 복사되었습니다.', 'ok');
+    function handleAdminToggleClick() {
+      if (state.isAdmin) {
+        state.isAdmin = false;
+        state.adminPin = "";
+        applyAdminUi();
+        renderAll();
+        showToast("조회 모드로 전환되었습니다.");
+      } else {
+        document.getElementById("pinInput").value = "";
+        openModal("pinModal");
+        setTimeout(() => document.getElementById("pinInput").focus(), 50);
       }
     }
 
-    function enterEditMode() {
-      const pinModal = document.getElementById('pinModal');
-      const editBtn = document.getElementById('editModeBtn');
-      if (state.isEditing) {
-        if (!confirmDiscardIfDirty()) return;
-        state.isEditing = false;
-        state.pin = '';
-        markDirty(false);
-        stopCameraStream();
-        document.body.classList.remove('editing');
-        if (editBtn) editBtn.textContent = '관리자 모드';
-        loadSchedule();
+    async function submitAdminPin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) {
+        showToast("PIN을 입력하세요.", true);
         return;
       }
-      const pinInput = document.getElementById('pinInput');
-      if (pinInput) pinInput.value = '';
-      if (pinModal) {
-        pinModal.classList.add('open');
-        if (pinInput) pinInput.focus();
-      }
-    }
-
-    function confirmPin() {
-      const pinModal = document.getElementById('pinModal');
-      const pinInput = document.getElementById('pinInput');
-      const editBtn = document.getElementById('editModeBtn');
-      const pinVal = (pinInput ? pinInput.value : '').trim();
-      if (!pinVal) return;
-      state.pin = pinVal;
-      state.isEditing = true;
-      if (pinModal) pinModal.classList.remove('open');
-      document.body.classList.add('editing');
-      if (editBtn) editBtn.textContent = '관리자 모드 해제';
+      state.adminPin = pin;
+      state.isAdmin = true;
+      closeModal("pinModal");
+      applyAdminUi();
       renderAll();
+      showToast("관리자 모드가 활성화되었습니다.");
     }
 
-    window.addEventListener('beforeunload', e => {
-      stopCameraStream();
-      if (isDirtySchedule) {
-        e.preventDefault();
-        e.returnValue = '';
+    // =========================================================================
+    // 화면 렌더링 (모바일 768px 이하에서는 vendor, inspector, phone 열 숨김)
+    // =========================================================================
+    function isMobileViewport() {
+      return window.matchMedia("(max-width: 768px)").matches;
+    }
+
+    function matchesFilter(textList) {
+      if (!state.search) return true;
+      const q = state.search.toLowerCase();
+      return textList.some(v => String(v ?? "").toLowerCase().includes(q));
+    }
+
+    function renderAll() {
+      applyAdminUi();
+      renderMeetings();
+      renderBroadcasts();
+    }
+
+    function renderMeetings() {
+      const tbody = document.getElementById("meetingTbody");
+      const mobile = isMobileViewport();
+
+      const filtered = state.meetings
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => {
+          if (state.avOnly && !String(item.avSupport || "").trim()) return false;
+          return matchesFilter([
+            item.room, item.timeRange, item.startTime, item.vendor,
+            item.inspector, item.title, item.dept, item.manager,
+            item.phone, item.avSupport
+          ]);
+        });
+
+      document.getElementById("meetingCountPill").textContent = String(filtered.length);
+      document.getElementById("statsText").textContent =
+        `회의 ${filtered.length}건 · 전관방송 ${state.broadcasts.length}건`;
+
+      const colspan = state.isAdmin ? 15 : 14;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${colspan}" class="empty-row">등록된 회의 일정이 없습니다.</td></tr>`;
+        return;
       }
-    });
 
-    document.addEventListener('DOMContentLoaded', () => {
-      const today = todayLocalStr();
-      const dateInput = document.getElementById('dateInput');
-      const urlInput = document.getElementById('webAppUrlInput');
-      const discordInput = document.getElementById('discordUrlInput');
+      tbody.innerHTML = filtered.map(({ item, idx }) => {
+        const avBadge = item.avSupport
+          ? `<span class="badge badge-info">${escapeHtml(item.avSupport)}</span>`
+          : `<span class="badge badge-muted">-</span>`;
 
-      if (dateInput) dateInput.value = today;
-      if (urlInput) urlInput.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
-      if (discordInput) discordInput.value = localStorage.getItem(STORAGE_KEY_DISCORD_URL) || DEFAULT_DISCORD_INVITE_URL;
+        const floorPlanCell = state.isAdmin
+          ? `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+               <button type="button" class="btn btn-sm" onclick="openFloorPlanModal(${idx})">
+                 ${item.floorPlanUrl ? "도면 교체" : "도면 등록"}
+               </button>
+               ${item.floorPlanUrl ? `<a class="floorplan-link" href="${escapeHtml(item.floorPlanUrl)}" target="_blank" rel="noopener">보기</a>` : ""}
+             </div>`
+          : (item.floorPlanUrl
+              ? `<a class="floorplan-link" href="${escapeHtml(item.floorPlanUrl)}" target="_blank" rel="noopener">도면 보기</a>`
+              : `<span class="badge badge-muted">없음</span>`);
 
-      document.getElementById('saveUrlBtn')?.addEventListener('click', () => {
-        const val = (urlInput ? urlInput.value : '').trim();
-        if (!val) {
-          setStatus('저장할 URL을 입력하세요.', 'err');
+        if (!state.isAdmin) {
+          return `
+            <tr data-m-idx="${idx}">
+              <td class="col-narrow">${escapeHtml(formatShortDate(item.date || state.date))}</td>
+              <td class="col-narrow">${escapeHtml(item.seq)}</td>
+              <td><strong>${escapeHtml(item.room)}</strong></td>
+              <td>${escapeHtml(item.timeRange)}</td>
+              <td>${escapeHtml(item.startTime)}</td>
+              <td>${escapeHtml(item.vendor)}</td>
+              <td>${escapeHtml(item.inspector)}</td>
+              <td>${escapeHtml(item.title)}</td>
+              <td>${escapeHtml(item.dept)}</td>
+              <td>${escapeHtml(item.manager)}</td>
+              <td>${escapeHtml(item.phone)}</td>
+              <td class="col-num">${escapeHtml(item.attendees)}</td>
+              <td>${avBadge}</td>
+              <td>${floorPlanCell}</td>
+            </tr>
+          `;
+        }
+
+        // 관리자 모드: 모바일에서는 vendor(6), inspector(7), phone(11) 열 숨김
+        const vendorCell = mobile
+          ? `<td></td>`
+          : `<td><input type="text" class="cell-input m-vendor" value="${escapeHtml(item.vendor)}" /></td>`;
+        const inspectorCell = mobile
+          ? `<td></td>`
+          : `<td><input type="text" class="cell-input m-inspector" value="${escapeHtml(item.inspector)}" /></td>`;
+        const phoneCell = mobile
+          ? `<td></td>`
+          : `<td><input type="text" class="cell-input m-phone" value="${escapeHtml(item.phone)}" /></td>`;
+
+        return `
+          <tr data-m-idx="${idx}">
+            <td class="col-narrow">${escapeHtml(formatShortDate(item.date || state.date))}</td>
+            <td class="col-narrow"><input type="number" class="cell-input m-seq" style="width:54px;" value="${escapeHtml(item.seq)}" /></td>
+            <td><input type="text" class="cell-input m-room" value="${escapeHtml(item.room)}" placeholder="회의실" /></td>
+            <td><input type="text" class="cell-input m-timeRange" value="${escapeHtml(item.timeRange)}" placeholder="09:00~10:30" /></td>
+            <td><input type="text" class="cell-input m-startTime" value="${escapeHtml(item.startTime)}" placeholder="09:00" /></td>
+            ${vendorCell}
+            ${inspectorCell}
+            <td><input type="text" class="cell-input m-title" value="${escapeHtml(item.title)}" placeholder="회의제목" /></td>
+            <td><input type="text" class="cell-input m-dept" value="${escapeHtml(item.dept)}" placeholder="주관부서" /></td>
+            <td><input type="text" class="cell-input m-manager" value="${escapeHtml(item.manager)}" placeholder="담당자" /></td>
+            ${phoneCell}
+            <td><input type="text" class="cell-input m-attendees" value="${escapeHtml(item.attendees)}" placeholder="인원" /></td>
+            <td><input type="text" class="cell-input m-avSupport" value="${escapeHtml(item.avSupport)}" placeholder="빔/마이크 등" /></td>
+            <td>${floorPlanCell}</td>
+            <td class="col-action admin-only-col">
+              <button type="button" class="btn btn-sm btn-danger-soft" onclick="deleteMeeting(${idx})">삭제</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderBroadcasts() {
+      const tbody = document.getElementById("broadcastTbody");
+      const filtered = state.broadcasts
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => matchesFilter([item.time, item.content, item.note]));
+
+      document.getElementById("broadcastCountPill").textContent = String(filtered.length);
+      const colspan = state.isAdmin ? 6 : 5;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${colspan}" class="empty-row">등록된 전관방송 일정이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(({ item, idx }) => {
+        if (!state.isAdmin) {
+          return `
+            <tr data-b-idx="${idx}">
+              <td class="col-narrow">${escapeHtml(formatShortDate(item.date || state.date))}</td>
+              <td class="col-narrow">${escapeHtml(item.seq)}</td>
+              <td>${escapeHtml(item.time)}</td>
+              <td>${escapeHtml(item.content)}</td>
+              <td>${escapeHtml(item.note)}</td>
+            </tr>
+          `;
+        }
+
+        return `
+          <tr data-b-idx="${idx}">
+            <td class="col-narrow">${escapeHtml(formatShortDate(item.date || state.date))}</td>
+            <td class="col-narrow"><input type="number" class="cell-input b-seq" style="width:54px;" value="${escapeHtml(item.seq)}" /></td>
+            <td><input type="text" class="cell-input b-time" value="${escapeHtml(item.time)}" placeholder="08:50" /></td>
+            <td><input type="text" class="cell-input b-content" value="${escapeHtml(item.content)}" placeholder="방송내용" /></td>
+            <td><input type="text" class="cell-input b-note" value="${escapeHtml(item.note)}" placeholder="비고" /></td>
+            <td class="col-action admin-only-col">
+              <button type="button" class="btn btn-sm btn-danger-soft" onclick="deleteBroadcast(${idx})">삭제</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 입력값 수집 및 행 추가/삭제/저장
+    // =========================================================================
+    function collectFormData() {
+      const mobile = isMobileViewport();
+      const rows = document.querySelectorAll("#meetingTbody tr[data-m-idx]");
+
+      rows.forEach(tr => {
+        const idx = Number(tr.getAttribute("data-m-idx"));
+        const orig = state.meetings[idx];
+        if (!orig) return;
+
+        orig.date = state.date;
+        orig.seq = tr.querySelector(".m-seq")?.value ?? orig.seq;
+        orig.room = tr.querySelector(".m-room")?.value.trim() ?? orig.room;
+        orig.timeRange = tr.querySelector(".m-timeRange")?.value.trim() ?? orig.timeRange;
+        orig.startTime = tr.querySelector(".m-startTime")?.value.trim() ?? orig.startTime;
+        if (!mobile) {
+          orig.vendor = tr.querySelector(".m-vendor")?.value.trim() ?? orig.vendor;
+          orig.inspector = tr.querySelector(".m-inspector")?.value.trim() ?? orig.inspector;
+        }
+        orig.title = tr.querySelector(".m-title")?.value.trim() ?? orig.title;
+        orig.dept = tr.querySelector(".m-dept")?.value.trim() ?? orig.dept;
+        orig.manager = tr.querySelector(".m-manager")?.value.trim() ?? orig.manager;
+        if (!mobile) {
+          orig.phone = tr.querySelector(".m-phone")?.value.trim() ?? orig.phone;
+        }
+        orig.attendees = tr.querySelector(".m-attendees")?.value.trim() ?? orig.attendees;
+        orig.avSupport = tr.querySelector(".m-avSupport")?.value.trim() ?? orig.avSupport;
+      });
+
+      const bRows = document.querySelectorAll("#broadcastTbody tr[data-b-idx]");
+      bRows.forEach(tr => {
+        const idx = Number(tr.getAttribute("data-b-idx"));
+        const orig = state.broadcasts[idx];
+        if (!orig) return;
+
+        orig.date = state.date;
+        orig.seq = tr.querySelector(".b-seq")?.value ?? orig.seq;
+        orig.time = tr.querySelector(".b-time")?.value.trim() ?? orig.time;
+        orig.content = tr.querySelector(".b-content")?.value.trim() ?? orig.content;
+        orig.note = tr.querySelector(".b-note")?.value.trim() ?? orig.note;
+      });
+    }
+
+    function addMeetingRow() {
+      collectFormData();
+      state.meetings.push(normalizeMeeting({
+        date: state.date,
+        seq: state.meetings.length + 1
+      }, state.meetings.length, state.date));
+      renderMeetings();
+    }
+
+    function deleteMeeting(idx) {
+      collectFormData();
+      state.meetings.splice(idx, 1);
+      state.meetings.forEach((m, i) => (m.seq = i + 1));
+      renderMeetings();
+    }
+
+    function addBroadcastRow() {
+      collectFormData();
+      state.broadcasts.push(normalizeBroadcast({
+        date: state.date,
+        seq: state.broadcasts.length + 1
+      }, state.broadcasts.length, state.date));
+      renderBroadcasts();
+    }
+
+    function deleteBroadcast(idx) {
+      collectFormData();
+      state.broadcasts.splice(idx, 1);
+      state.broadcasts.forEach((b, i) => (b.seq = i + 1));
+      renderBroadcasts();
+    }
+
+    async function saveCurrentDate() {
+      if (!state.isAdmin) {
+        showToast("관리자 모드에서만 저장할 수 있습니다.", true);
+        return;
+      }
+      collectFormData();
+      try {
+        const res = await apiPost({
+          action: "saveByDate",
+          pin: state.adminPin,
+          date: state.date,
+          meetings: state.meetings,
+          broadcasts: state.broadcasts
+        });
+        if (res && res.ok === false) {
+          showToast(res.message || "저장 실패", true);
           return;
         }
-        localStorage.setItem(STORAGE_KEY_URL, val);
-        state.monthCache = {};
-        setStatus('웹앱 URL이 브라우저에 저장되었습니다.', 'ok');
-        loadSchedule();
-      });
+        showToast(`${state.date} 일정이 저장되었습니다.`);
+        await loadByDate(state.date);
+      } catch (err) {
+        showToast("저장 오류: " + err.message, true);
+      }
+    }
 
-      document.getElementById('resetUrlBtn')?.addEventListener('click', () => {
-        localStorage.removeItem(STORAGE_KEY_URL);
-        if (urlInput) urlInput.value = DEFAULT_WEB_APP_URL;
-        state.monthCache = {};
-        setStatus('기본 웹앱 URL로 복원되었습니다.', 'ok');
-        loadSchedule();
-      });
-
-      document.getElementById('saveDiscordUrlBtn')?.addEventListener('click', () => {
-        const val = (discordInput ? discordInput.value : '').trim();
-        if (!val) {
-          setStatus('디스코드 초대 링크를 입력하세요.', 'err');
+    // =========================================================================
+    // AI 파싱 모달
+    // =========================================================================
+    async function runParseSchedule() {
+      const text = document.getElementById("rawScheduleText").value.trim();
+      const imageDataUrl = state.scheduleImageDataUrl;
+      if (!text && !imageDataUrl) {
+        showToast("텍스트를 입력하거나 이미지를 선택하세요.", true);
+        return;
+      }
+      collectFormData();
+      try {
+        const res = await apiPost({
+          action: "parseSchedule",
+          pin: state.adminPin,
+          date: state.date,
+          text,
+          imageDataUrl
+        });
+        if (res && res.ok === false) {
+          showToast(res.message || "추출 실패", true);
           return;
         }
-        localStorage.setItem(STORAGE_KEY_DISCORD_URL, val);
-        setStatus('디스코드 채널 링크가 저장되었습니다.', 'ok');
+        const addedMeetings = (res.meetings || []).map((m, i) =>
+          normalizeMeeting(m, state.meetings.length + i, state.date)
+        );
+        const addedBroadcasts = (res.broadcasts || []).map((b, i) =>
+          normalizeBroadcast(b, state.broadcasts.length + i, state.date)
+        );
+        state.meetings.push(...addedMeetings);
+        state.broadcasts.push(...addedBroadcasts);
+        state.meetings.forEach((m, i) => (m.seq = i + 1));
+        state.broadcasts.forEach((b, i) => (b.seq = i + 1));
+        closeModal("parseModal");
+        renderAll();
+        showToast(`회의 ${addedMeetings.length}건, 방송 ${addedBroadcasts.length}건이 추가되었습니다.`);
+      } catch (err) {
+        showToast("추출 오류: " + err.message, true);
+      }
+    }
+
+    // =========================================================================
+    // 배치도면 업로드 모달
+    // =========================================================================
+    function openFloorPlanModal(idx) {
+      collectFormData();
+      state.floorPlanTargetIndex = idx;
+      state.floorPlanDataUrl = "";
+      const item = state.meetings[idx];
+      document.getElementById("floorPlanTargetLabel").textContent =
+        `대상: [${item.room || "장소미정"}] ${item.title || "제목없음"}`;
+      document.getElementById("floorPlanFileInput").value = "";
+      const preview = document.getElementById("floorPlanPreview");
+      if (item.floorPlanUrl) {
+        preview.src = item.floorPlanUrl;
+        preview.style.display = "block";
+      } else {
+        preview.src = "";
+        preview.style.display = "none";
+      }
+      openModal("floorPlanModal");
+    }
+
+    async function handleFloorPlanFileChange(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await fileToCompressedJpeg(file, 1800, 0.85);
+        state.floorPlanDataUrl = dataUrl;
+        const preview = document.getElementById("floorPlanPreview");
+        preview.src = dataUrl;
+        preview.style.display = "block";
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function uploadFloorPlan() {
+      const idx = state.floorPlanTargetIndex;
+      if (idx === null || !state.meetings[idx]) return;
+      if (!state.floorPlanDataUrl) {
+        showToast("업로드할 도면 이미지를 먼저 선택하세요.", true);
+        return;
+      }
+      const item = state.meetings[idx];
+      try {
+        const res = await apiPost({
+          action: "uploadFloorPlan",
+          pin: state.adminPin,
+          date: state.date,
+          room: item.room,
+          title: item.title,
+          imageDataUrl: state.floorPlanDataUrl
+        });
+        if (res && res.ok === false) {
+          showToast(res.message || "도면 업로드 실패", true);
+          return;
+        }
+        item.floorPlanUrl = res.url || state.floorPlanDataUrl;
+        closeModal("floorPlanModal");
+        renderMeetings();
+        showToast("배치도면이 등록되었습니다. (저장 버튼을 눌러 시트에 반영하세요)");
+      } catch (err) {
+        showToast("업로드 오류: " + err.message, true);
+      }
+    }
+
+    function clearFloorPlan() {
+      const idx = state.floorPlanTargetIndex;
+      if (idx === null || !state.meetings[idx]) return;
+      state.meetings[idx].floorPlanUrl = "";
+      closeModal("floorPlanModal");
+      renderMeetings();
+      showToast("도면 링크가 제거되었습니다. (저장 버튼을 눌러 시트에 반영하세요)");
+    }
+
+    // =========================================================================
+    // 월간 달력 모달
+    // =========================================================================
+    async function openCalendarModal() {
+      const [y, m] = state.date.split("-").map(Number);
+      state.calYear = y;
+      state.calMonth = m;
+      await renderCalendarMonth();
+      openModal("calendarModal");
+    }
+
+    async function renderCalendarMonth() {
+      const y = state.calYear;
+      const m = state.calMonth;
+      document.getElementById("calMonthTitle").textContent = `${y}년 ${m}월`;
+
+      const dowGrid = document.getElementById("calDowGrid");
+      const dows = ["일", "월", "화", "수", "목", "금", "토"];
+      dowGrid.innerHTML = dows.map(d => `<div class="cal-dow">${d}</div>`).join("");
+
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
+      try {
+        const res = await apiGet({ action: "getDatesByMonth", ym });
+        state.calActiveDates = new Set(res.dates || []);
+      } catch {
+        state.calActiveDates = new Set();
+      }
+
+      const firstDay = new Date(y, m - 1, 1).getDay();
+      const lastDate = new Date(y, m, 0).getDate();
+      const todayStr = getTodayStr();
+      const daysGrid = document.getElementById("calDaysGrid");
+
+      let html = "";
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="cal-day empty"></div>`;
+      }
+      for (let day = 1; day <= lastDate; day++) {
+        const ds = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const classes = ["cal-day"];
+        if (ds === todayStr) classes.push("today");
+        if (ds === state.date) classes.push("selected");
+        const hasData = state.calActiveDates.has(ds);
+        html += `
+          <div class="${classes.join(" ")}" onclick="selectCalendarDate('${ds}')">
+            <span>${day}</span>
+            ${hasData ? `<span class="cal-dot">일정 있음</span>` : `<span></span>`}
+          </div>
+        `;
+      }
+      daysGrid.innerHTML = html;
+    }
+
+    async function selectCalendarDate(ds) {
+      closeModal("calendarModal");
+      await loadByDate(ds);
+    }
+
+    // =========================================================================
+    // 엑셀 다운로드
+    // =========================================================================
+    function downloadExcel() {
+      if (typeof XLSX === "undefined") {
+        showToast("엑셀 라이브러리를 불러오지 못했습니다.", true);
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const mSheet = XLSX.utils.json_to_sheet(state.meetings);
+      const bSheet = XLSX.utils.json_to_sheet(state.broadcasts);
+      XLSX.utils.book_append_sheet(wb, mSheet, "주요회의일정");
+      XLSX.utils.book_append_sheet(wb, bSheet, "전관방송");
+      XLSX.writeFile(wb, `일정현황_${state.date}.xlsx`);
+    }
+
+    // =========================================================================
+    // 이벤트 바인딩
+    // =========================================================================
+    function bindEvents() {
+      document.getElementById("datePicker").addEventListener("change", e => {
+        if (e.target.value) loadByDate(e.target.value);
+      });
+      document.getElementById("prevDayBtn").addEventListener("click", () => {
+        loadByDate(shiftDateStr(state.date, -1));
+      });
+      document.getElementById("nextDayBtn").addEventListener("click", () => {
+        loadByDate(shiftDateStr(state.date, 1));
+      });
+      document.getElementById("todayBtn").addEventListener("click", () => {
+        loadByDate(getTodayStr());
+      });
+      document.getElementById("refreshBtn").addEventListener("click", () => {
+        loadByDate(state.date);
+      });
+      document.getElementById("excelBtn").addEventListener("click", downloadExcel);
+
+      document.getElementById("adminToggleBtn").addEventListener("click", handleAdminToggleClick);
+      document.getElementById("pinSubmitBtn").addEventListener("click", submitAdminPin);
+      document.getElementById("pinInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") submitAdminPin();
       });
 
-      document.getElementById('discordJoinBtn')?.addEventListener('click', handleDiscordJoinClick);
-      document.getElementById('floorPlanFileInput')?.addEventListener('change', handleFloorPlanFileSelected);
-
-      dateInput?.addEventListener('click', openCustomCalendar);
-      document.getElementById('openCalBtn')?.addEventListener('click', openCustomCalendar);
-      document.getElementById('closeCalBtn')?.addEventListener('click', () => {
-        document.getElementById('calendarModal')?.classList.remove('open');
+      document.getElementById("searchInput").addEventListener("input", e => {
+        state.search = e.target.value.trim();
+        renderAll();
       });
-      document.getElementById('prevMonthBtn')?.addEventListener('click', () => {
+      document.getElementById("avOnlyCheckbox").addEventListener("change", e => {
+        state.avOnly = e.target.checked;
+        renderMeetings();
+      });
+
+      document.getElementById("addMeetingBtn").addEventListener("click", addMeetingRow);
+      document.getElementById("addBroadcastBtn").addEventListener("click", addBroadcastRow);
+      document.getElementById("saveBtn").addEventListener("click", saveCurrentDate);
+
+      document.getElementById("parseModalBtn").addEventListener("click", () => {
+        document.getElementById("rawScheduleText").value = "";
+        document.getElementById("scheduleImageInput").value = "";
+        document.getElementById("scheduleImagePreview").style.display = "none";
+        state.scheduleImageDataUrl = "";
+        openModal("parseModal");
+      });
+      document.getElementById("scheduleImageInput").addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await fileToCompressedJpeg(file, 2400, 0.9);
+          state.scheduleImageDataUrl = dataUrl;
+          const img = document.getElementById("scheduleImagePreview");
+          img.src = dataUrl;
+          img.style.display = "block";
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+      document.getElementById("clearParseImageBtn").addEventListener("click", () => {
+        document.getElementById("scheduleImageInput").value = "";
+        document.getElementById("scheduleImagePreview").style.display = "none";
+        state.scheduleImageDataUrl = "";
+      });
+      document.getElementById("runParseBtn").addEventListener("click", runParseSchedule);
+
+      document.getElementById("floorPlanFileInput").addEventListener("change", handleFloorPlanFileChange);
+      document.getElementById("uploadFloorPlanBtn").addEventListener("click", uploadFloorPlan);
+      document.getElementById("clearFloorPlanBtn").addEventListener("click", clearFloorPlan);
+
+      document.getElementById("calendarBtn").addEventListener("click", openCalendarModal);
+      document.getElementById("calPrevMonthBtn").addEventListener("click", () => {
         state.calMonth -= 1;
         if (state.calMonth < 1) {
           state.calMonth = 12;
           state.calYear -= 1;
         }
-        loadMonthDataDates(state.calYear, state.calMonth, false, 1);
+        renderCalendarMonth();
       });
-      document.getElementById('nextMonthBtn')?.addEventListener('click', () => {
+      document.getElementById("calNextMonthBtn").addEventListener("click", () => {
         state.calMonth += 1;
         if (state.calMonth > 12) {
           state.calMonth = 1;
           state.calYear += 1;
         }
-        loadMonthDataDates(state.calYear, state.calMonth, false, 1);
+        renderCalendarMonth();
       });
 
-      document.getElementById('refreshBtn')?.addEventListener('click', loadSchedule);
-      dateInput?.addEventListener('change', loadSchedule);
-      document.getElementById('searchInput')?.addEventListener('input', e => {
-        state.query = e.target.value.trim();
-        renderAll();
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
       });
 
-      document.getElementById('tabMeetings')?.addEventListener('click', () => {
-        state.activeTab = 'meetings';
-        document.getElementById('tabMeetings')?.classList.add('active');
-        document.getElementById('tabBroadcasts')?.classList.remove('active');
-        document.getElementById('panelMeetings')?.classList.add('active');
-        document.getElementById('panelBroadcasts')?.classList.remove('active');
-      });
-
-      document.getElementById('tabBroadcasts')?.addEventListener('click', () => {
-        state.activeTab = 'broadcasts';
-        document.getElementById('tabBroadcasts')?.classList.add('active');
-        document.getElementById('tabMeetings')?.classList.remove('active');
-        document.getElementById('panelBroadcasts')?.classList.add('active');
-        document.getElementById('panelMeetings')?.classList.remove('active');
-      });
-
-      document.getElementById('editModeBtn')?.addEventListener('click', enterEditMode);
-      document.getElementById('pinCancelBtn')?.addEventListener('click', () => {
-        document.getElementById('pinModal')?.classList.remove('open');
-      });
-      document.getElementById('pinConfirmBtn')?.addEventListener('click', confirmPin);
-      document.getElementById('pinInput')?.addEventListener('keydown', e => {
-        if (e.key === 'Enter') confirmPin();
-      });
-
-      document.getElementById('addMeetingBtn')?.addEventListener('click', () => {
-        state.data.meetings.push({
-          id: `m_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.meetings.length + 1),
-          room: '', duration: '', time: '', vendor: '', inspector: '',
-          title: '', dept: '', handler: '', phone: '', attendees: '', equip: '',
-          floorPlanUrl: ''
-        });
-        markDirty(true);
-        renderMeetings();
-        updateCounts();
-      });
-
-      document.getElementById('addBroadcastBtn')?.addEventListener('click', () => {
-        state.data.broadcasts.push({
-          id: `b_${Date.now()}`,
-          date: state.date || todayLocalStr(),
-          seq: String(state.data.broadcasts.length + 1),
-          time: '', dept: '', title: '', note: ''
-        });
-        markDirty(true);
-        renderBroadcasts();
-        updateCounts();
-      });
-
-      document.getElementById('saveBtn')?.addEventListener('click', saveSchedule);
-      document.getElementById('openCameraBtn')?.addEventListener('click', openCamera);
-      document.getElementById('loadFileBtn')?.addEventListener('click', () => {
-        const inp = document.getElementById('scheduleImgInput');
-        if (inp) {
-          inp.value = '';
-          inp.click();
+      // 화면 크기 변경(PC ↔ 모바일) 시 관리자 모드 입력칸 반영
+      window.matchMedia("(max-width: 768px)").addEventListener("change", () => {
+        if (state.isAdmin) {
+          collectFormData();
+          renderMeetings();
         }
       });
-      document.getElementById('snapCameraBtn')?.addEventListener('click', snapFromCamera);
-      document.getElementById('closeCameraBtn')?.addEventListener('click', stopCameraStream);
-      document.getElementById('clearCaptureBtn')?.addEventListener('click', () => {
-        clearLiveCapture();
-        const inp = document.getElementById('scheduleImgInput');
-        if (inp) inp.value = '';
-        updatePickedFileLabel();
-      });
-      document.getElementById('scheduleImgInput')?.addEventListener('change', () => {
-        clearLiveCapture();
-        updatePickedFileLabel();
-      });
-      document.getElementById('parseImgBtn')?.addEventListener('click', parseScheduleImage);
-      document.getElementById('openQrBtn')?.addEventListener('click', openQrModal);
-      document.getElementById('closeQrBtn')?.addEventListener('click', () => {
-        document.getElementById('qrModal')?.classList.remove('open');
-      });
-      document.getElementById('copyQrUrlBtn')?.addEventListener('click', copyAppShareUrl);
-      document.getElementById('qrModal')?.addEventListener('click', e => {
-        if (e.target.id === 'qrModal') document.getElementById('qrModal')?.classList.remove('open');
-      });
+    }
 
-      const [ty, tm] = today.split('-');
-      renderAll();
-      loadSchedule().finally(() => {
-        if (ty && tm) loadMonthDataDates(Number(ty), Number(tm), false, 1);
-      });
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      }
-    });
+    // 초기화
+    bindEvents();
+    loadByDate(state.date);
   </script>
 </body>
 </html>
