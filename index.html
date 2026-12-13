@@ -286,21 +286,6 @@
       line-height: 1.15;
       width: 100%;
     }
-    tr.vip-row td {
-      background: var(--vip-bg);
-      border-top-color: var(--vip-border);
-      border-bottom-color: var(--vip-border);
-    }
-    .vip-badge {
-      display: inline-block;
-      background: #facc15;
-      color: #1e293b;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 4px;
-    }
     tr.iptv-row td {
       background: var(--iptv-bg);
       border-top-color: var(--iptv-border);
@@ -309,6 +294,21 @@
     .iptv-badge {
       display: inline-block;
       background: #16a34a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.no-sound-row td {
+      background: var(--nosound-bg) !important;
+      border-top-color: var(--nosound-border) !important;
+      border-bottom-color: var(--nosound-border) !important;
+    }
+    .no-sound-badge {
+      display: inline-block;
+      background: #4b5563;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -346,15 +346,16 @@
       border-radius: 999px;
       margin-left: 4px;
     }
-    tr.no-sound-row td {
-      background: var(--nosound-bg) !important;
-      border-top-color: var(--nosound-border) !important;
-      border-bottom-color: var(--nosound-border) !important;
+    #panelMeetings tr.vip-row td,
+    tr.vip-row td {
+      background: var(--vip-bg) !important;
+      border-top-color: var(--vip-border) !important;
+      border-bottom-color: var(--vip-border) !important;
     }
-    .no-sound-badge {
+    .vip-badge {
       display: inline-block;
-      background: #4b5563;
-      color: #ffffff;
+      background: #facc15;
+      color: #1e293b;
       font-size: 11px;
       font-weight: 700;
       padding: 1px 6px;
@@ -746,8 +747,8 @@
         background: #e2e8f0;
         z-index: 4;
       }
-      #panelMeetings tr.vip-row td.col-room {
-        background: var(--vip-sticky-bg);
+      #panelMeetings tr.no-sound-row td.col-room {
+        background: var(--nosound-sticky-bg) !important;
       }
       #panelMeetings tr.council-row td.col-room {
         background: var(--council-sticky-bg) !important;
@@ -755,8 +756,8 @@
       #panelMeetings tr.briefing-row td.col-room {
         background: var(--briefing-sticky-bg) !important;
       }
-      #panelMeetings tr.no-sound-row td.col-room {
-        background: var(--nosound-sticky-bg) !important;
+      #panelMeetings tr.vip-row td.col-room {
+        background: var(--vip-sticky-bg) !important;
       }
       .col-duration {
         min-width: 68px;
@@ -1076,8 +1077,7 @@
     }
 
     function isCouncilRow(m) {
-      const text = `${m.seq || ''} ${m.room || ''} ${m.title || ''} ${m.dept || ''} ${m.equip || ''}`;
-      return /[\u2460-\u2473\u3251-\u325F\u32B1-\u32BF]/.test(text);
+      return String(m.room || '').includes('위원회');
     }
 
     function isBriefingRoomRow(m) {
@@ -1089,10 +1089,10 @@
     }
 
     function getMeetingRowClass(m) {
-      if (isCouncilRow(m)) return 'council-row';
-      if (isBriefingRoomRow(m)) return 'briefing-row';
-      if (isNoSoundRow(m)) return 'no-sound-row';
       if (isVipRow(m)) return 'vip-row';
+      if (isBriefingRoomRow(m)) return 'briefing-row';
+      if (isCouncilRow(m)) return 'council-row';
+      if (isNoSoundRow(m)) return 'no-sound-row';
       return '';
     }
 
@@ -1220,19 +1220,19 @@
         if (!state.isEditing && !matchesQuery(m)) return;
         renderedCount += 1;
         const tr = document.createElement('tr');
-        const council = isCouncilRow(m);
-        const briefing = !council && isBriefingRoomRow(m);
-        const noSound = !council && !briefing && isNoSoundRow(m);
-        const vip = !council && !briefing && !noSound && isVipRow(m);
+        const vip = isVipRow(m);
+        const briefing = !vip && isBriefingRoomRow(m);
+        const council = !vip && !briefing && isCouncilRow(m);
+        const noSound = !vip && !briefing && !council && isNoSoundRow(m);
         tr.className = getMeetingRowClass(m);
 
         if (!state.isEditing) {
           const floorPlanFlag = hasFloorPlan(m);
           const floorPlanBadge = floorPlanFlag ? '<span class="floorplan-badge">도면있음</span>' : '';
-          const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
-          const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
-          const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
+          const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
+          const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
+          const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const roomHtml = floorPlanFlag
             ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 새창 보기">${m.room || ''}${floorPlanBadge}</span>`
             : `${m.room || ''}`;
@@ -1245,7 +1245,7 @@
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${councilBadge}${briefingBadge}${noSoundBadge}${vipBadge}</td>
+            <td class="col-title">${m.title || ''}${vipBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
             <td class="col-dept">${m.dept || ''}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
