@@ -18,14 +18,18 @@
       --discord: #5865f2;
       --discord-hover: #4752c4;
       --vip-bg: #fff8cc;
+      --vip-sticky-bg: #f5ea9e;
       --vip-border: #eab308;
       --iptv-bg: #dcfce7;
       --iptv-border: #22c55e;
       --council-bg: #dcfce7;
+      --council-sticky-bg: #bceeca;
       --council-border: #16a34a;
       --briefing-bg: #fce7f3;
+      --briefing-sticky-bg: #f6cce3;
       --briefing-border: #ec4899;
       --nosound-bg: #e5e7eb;
+      --nosound-sticky-bg: #d1d5db;
       --nosound-border: #9ca3af;
       --today-bg: #e0f2fe;
       --today-border: #0284c7;
@@ -703,7 +707,7 @@
       margin-top: 6px;
     }
 
-    /* 모바일(768px 이하): 조회·관리자 모드 모두 '유지보수업체'(6), '점검자'(7), '담당자'(10), '행정전화'(11) 숨김 + 칸 여백 축소 + 회의장소 열 왼쪽 고정 */
+    /* 모바일(768px 이하): 조회·관리자 모드 모두 '유지보수업체'(6), '점검자'(7), '담당자'(10), '행정전화'(11) 숨김 + 칸 여백 축소 + 회의장소 열 왼쪽 고정(명암/채도 미세 차이로 구분) */
     @media (max-width: 768px) {
       .container {
         padding: 0 8px;
@@ -734,25 +738,23 @@
         position: sticky;
         left: 0;
         z-index: 3;
-        background: #ffffff;
-        border-right: 2px solid #94a3b8;
-        box-shadow: 3px 0 6px rgba(15, 23, 42, 0.14);
+        background: #eef2f7;
       }
       #panelMeetings th.col-room {
-        background: #f1f5f9;
+        background: #e2e8f0;
         z-index: 4;
       }
       #panelMeetings tr.vip-row td.col-room {
-        background: var(--vip-bg);
+        background: var(--vip-sticky-bg);
       }
       #panelMeetings tr.council-row td.col-room {
-        background: var(--council-bg) !important;
+        background: var(--council-sticky-bg) !important;
       }
       #panelMeetings tr.briefing-row td.col-room {
-        background: var(--briefing-bg) !important;
+        background: var(--briefing-sticky-bg) !important;
       }
       #panelMeetings tr.no-sound-row td.col-room {
-        background: var(--nosound-bg) !important;
+        background: var(--nosound-sticky-bg) !important;
       }
       .col-duration {
         min-width: 68px;
