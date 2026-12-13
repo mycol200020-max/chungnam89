@@ -379,6 +379,44 @@
     .admin-only { display: none; }
     .msg-ok { color: var(--ok); font-weight: 600; }
     .msg-err { color: var(--danger); font-weight: 600; }
+    .pin-feedback {
+      min-height: 18px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .toast-popup {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 80;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast-popup.open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast-popup.ok {
+      background: #15803d;
+    }
+    .toast-popup.err {
+      background: #b91c1c;
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -697,7 +735,8 @@
         left: 0;
         z-index: 3;
         background: #ffffff;
-        box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08);
+        border-right: 2px solid #94a3b8;
+        box-shadow: 3px 0 6px rgba(15, 23, 42, 0.14);
       }
       #panelMeetings th.col-room {
         background: #f1f5f9;
@@ -893,6 +932,8 @@
     </section>
   </div>
 
+  <div id="toastPopup" class="toast-popup" role="status" aria-live="polite"></div>
+
   <div id="qrModal" class="modal-backdrop">
     <div class="modal qr-modal">
       <h2>프로그램 QR 공유</h2>
@@ -940,6 +981,7 @@
     <div class="modal">
       <h2>관리자 모드 PIN 입력</h2>
       <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN 번호" style="width:100%;" />
+      <div id="pinFeedback" class="pin-feedback" aria-live="polite"></div>
       <div class="modal-actions">
         <button id="pinCancelBtn" type="button" class="small">취소</button>
         <button id="pinConfirmBtn" type="button" class="small primary">확인</button>
@@ -951,6 +993,7 @@
     const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
     const APP_SHARE_URL = 'https://mycol200020-max.github.io/chungnam89/';
     const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/4gQ8XdRuD';
+    const ADMIN_PIN = '';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
 
@@ -972,6 +1015,7 @@
 
     let isParsingSchedule = false;
     let isDirtySchedule = false;
+    let toastTimer = null;
     const mobileMediaQuery = window.matchMedia('(max-width: 768px)');
 
     function isMobileView() {
@@ -1129,11 +1173,25 @@
       return Object.values(obj).some(v => String(v || '').toLowerCase().includes(q));
     }
 
+    function showToast(msg, type) {
+      const toast = document.getElementById('toastPopup');
+      if (!toast || !msg) return;
+      toast.textContent = msg;
+      toast.className = `toast-popup open${type === 'ok' ? ' ok' : (type === 'err' ? ' err' : '')}`;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('open');
+      }, 2000);
+    }
+
     function setStatus(msg, type) {
       const el = document.getElementById('statusText');
       if (!el) return;
       el.textContent = msg;
       el.className = type === 'ok' ? 'msg-ok' : (type === 'err' ? 'msg-err' : '');
+      if (type === 'ok' || type === 'err') {
+        showToast(msg, type);
+      }
     }
 
     function updateCounts() {
@@ -1821,6 +1879,11 @@
       }
     }
 
+    function setPinFeedback(msg) {
+      const el = document.getElementById('pinFeedback');
+      if (el) el.textContent = msg || '';
+    }
+
     function enterEditMode() {
       const pinModal = document.getElementById('pinModal');
       const editBtn = document.getElementById('editModeBtn');
@@ -1837,6 +1900,7 @@
       }
       const pinInput = document.getElementById('pinInput');
       if (pinInput) pinInput.value = '';
+      setPinFeedback('');
       if (pinModal) {
         pinModal.classList.add('open');
         if (pinInput) pinInput.focus();
@@ -1848,13 +1912,28 @@
       const pinInput = document.getElementById('pinInput');
       const editBtn = document.getElementById('editModeBtn');
       const pinVal = (pinInput ? pinInput.value : '').trim();
-      if (!pinVal) return;
+      if (!pinVal) {
+        setPinFeedback('PIN 번호를 입력해 주세요.');
+        pinInput?.focus();
+        return;
+      }
+      if (ADMIN_PIN && pinVal !== String(ADMIN_PIN).trim()) {
+        setPinFeedback('PIN 번호가 일치하지 않습니다. 관리자 모드에 진입할 수 없습니다.');
+        if (pinInput) {
+          pinInput.value = '';
+          pinInput.focus();
+        }
+        showToast('PIN 번호가 틀려 진입이 차단되었습니다.', 'err');
+        return;
+      }
+      setPinFeedback('');
       state.pin = pinVal;
       state.isEditing = true;
       if (pinModal) pinModal.classList.remove('open');
       document.body.classList.add('editing');
       if (editBtn) editBtn.textContent = '관리자 모드 해제';
       renderAll();
+      showToast('관리자 모드로 전환되었습니다.', 'ok');
     }
 
     window.addEventListener('beforeunload', e => {
@@ -1955,6 +2034,7 @@
 
       document.getElementById('editModeBtn')?.addEventListener('click', enterEditMode);
       document.getElementById('pinCancelBtn')?.addEventListener('click', () => {
+        setPinFeedback('');
         document.getElementById('pinModal')?.classList.remove('open');
       });
       document.getElementById('pinConfirmBtn')?.addEventListener('click', confirmPin);
