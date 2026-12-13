@@ -393,27 +393,27 @@
     .toast-popup {
       position: fixed;
       left: 50%;
-      bottom: 22px;
-      transform: translateX(-50%) translateY(12px);
+      top: 50%;
+      transform: translate(-50%, calc(-50% + 10px));
       z-index: 80;
       background: #0f172a;
       color: #ffffff;
-      padding: 9px 16px;
+      padding: 11px 18px;
       border-radius: 999px;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 700;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.34);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
-      max-width: calc(100vw - 24px);
+      max-width: calc(100vw - 28px);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .toast-popup.open {
       opacity: 1;
-      transform: translateX(-50%) translateY(0);
+      transform: translate(-50%, -50%);
     }
     .toast-popup.ok {
       background: #15803d;
@@ -1808,7 +1808,9 @@
       const vStatus = document.getElementById('visionStatus');
 
       if (!state.liveCapture && !file) {
-        vStatus.textContent = '실시간 촬영을 하거나 사진/엑셀 파일을 불러오세요.';
+        const msg = '실시간 촬영을 하거나 사진/엑셀 파일을 불러오세요.';
+        vStatus.textContent = msg;
+        showToast(msg, 'err');
         return;
       }
 
@@ -1845,9 +1847,13 @@
         updatePickedFileLabel();
         markDirty(true);
         renderAll();
-        vStatus.textContent = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
+        const doneMsg = `인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건) — 표 확인 후 [저장] 클릭`;
+        vStatus.textContent = doneMsg;
+        showToast(`인식 완료(회의 ${state.data.meetings.length}건, 방송 ${state.data.broadcasts.length}건)`, 'ok');
       } catch (err) {
-        vStatus.textContent = `인식 실패: ${err.message}`;
+        const errMsg = `인식 실패: ${err.message}`;
+        vStatus.textContent = errMsg;
+        showToast(errMsg, 'err');
       } finally {
         isParsingSchedule = false;
         if (parseBtn) parseBtn.disabled = false;
