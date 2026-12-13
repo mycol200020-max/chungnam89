@@ -665,7 +665,7 @@
       margin-top: 6px;
     }
 
-    /* 모바일(768px 이하): 조회·관리자 모드 모두 '유지보수업체'(6), '점검자'(7), '담당자'(10), '행정전화'(11) 숨김 + 칸 여백 축소 */
+    /* 모바일(768px 이하): 조회·관리자 모드 모두 '유지보수업체'(6), '점검자'(7), '담당자'(10), '행정전화'(11) 숨김 + 칸 여백 축소 + 회의장소 열 왼쪽 고정 */
     @media (max-width: 768px) {
       .container {
         padding: 0 8px;
@@ -693,6 +693,27 @@
       }
       .col-room {
         min-width: 78px;
+        position: sticky;
+        left: 0;
+        z-index: 3;
+        background: #ffffff;
+        box-shadow: 2px 0 4px rgba(15, 23, 42, 0.08);
+      }
+      #panelMeetings th.col-room {
+        background: #f1f5f9;
+        z-index: 4;
+      }
+      #panelMeetings tr.vip-row td.col-room {
+        background: var(--vip-bg);
+      }
+      #panelMeetings tr.council-row td.col-room {
+        background: var(--council-bg) !important;
+      }
+      #panelMeetings tr.briefing-row td.col-room {
+        background: var(--briefing-bg) !important;
+      }
+      #panelMeetings tr.no-sound-row td.col-room {
+        background: var(--nosound-bg) !important;
       }
       .col-duration {
         min-width: 68px;
