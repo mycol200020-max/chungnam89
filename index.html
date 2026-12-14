@@ -1050,6 +1050,7 @@
 
     let isParsingSchedule = false;
     let isSavingSchedule = false;
+    let isLoadingSchedule = false;
     let isDirtySchedule = false;
     let toastTimer = null;
     const mobileMediaQuery = window.matchMedia('(max-width: 768px)');
@@ -1461,7 +1462,10 @@
       const mCnt = state.data.meetings.length;
       const bCnt = state.data.broadcasts.length;
       const el = document.getElementById('countText');
-      if (el) el.textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건`;
+      if (el) {
+        const filterTag = (!state.isEditing && state.query) ? ` · 검색 "${state.query}"` : '';
+        el.textContent = `회의 ${mCnt}건 · 방송 ${bCnt}건${filterTag}`;
+      }
     }
 
     function renderMeetings() {
@@ -1810,6 +1814,7 @@
     }
 
     async function loadSchedule() {
+      if (isLoadingSchedule) return;
       if (!confirmDiscardIfDirty()) return;
       const webAppUrl = getWebAppUrl();
       if (!webAppUrl) {
@@ -1818,6 +1823,7 @@
       }
       const targetDate = document.getElementById('dateInput').value || todayLocalStr();
       state.date = targetDate;
+      isLoadingSchedule = true;
       setStatus(`${targetDate} 일정 조회 중...`);
 
       const controller = new AbortController();
@@ -1849,6 +1855,8 @@
         clearTimeout(timer);
         const msg = err.name === 'AbortError' ? '응답 시간 초과 (10초)' : err.message;
         setStatus(`조회 오류: ${msg}`, 'err');
+      } finally {
+        isLoadingSchedule = false;
       }
     }
 
