@@ -1009,6 +1009,10 @@
     const ADMIN_PIN = '1234';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
+    const SCHEDULE_IMG_MAX_WIDTH = 3000;
+    const SCHEDULE_IMG_QUALITY = 0.92;
+    const FLOORPLAN_IMG_MAX_WIDTH = 2600;
+    const FLOORPLAN_IMG_QUALITY = 0.90;
 
     const state = {
       date: '',
@@ -1172,7 +1176,7 @@
       setStatus(`${roomLabel} 도면 업로드 중...`);
 
       try {
-        const compressed = await fileToCompressedJpeg(file, 1800, 0.85);
+        const compressed = await fileToCompressedJpeg(file, FLOORPLAN_IMG_MAX_WIDTH, FLOORPLAN_IMG_QUALITY);
         const res = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1697,8 +1701,8 @@
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 2560 },
-            height: { ideal: 1440 }
+            width: { ideal: 3840 },
+            height: { ideal: 2160 }
           },
           audio: false
         });
@@ -1712,7 +1716,7 @@
       }
     }
 
-    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = 2400, quality = 0.90) {
+    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = SCHEDULE_IMG_MAX_WIDTH, quality = SCHEDULE_IMG_QUALITY) {
       const canvas = document.getElementById('workCanvas');
       const scale = srcW > maxWidth ? maxWidth / srcW : 1;
       const w = Math.max(1, Math.round(srcW * scale));
@@ -1774,13 +1778,13 @@
       if (fileInput) fileInput.value = '';
       updatePickedFileLabel();
 
-      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, 2400, 0.90);
+      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY);
       setLiveCapturePreview(captured);
       stopCameraStream();
       if (vStatus) vStatus.textContent = '캡처 완료 — [파일 업로드]를 누르세요.';
     }
 
-    function fileToCompressedJpeg(file, maxWidth = 2400, quality = 0.90) {
+    function fileToCompressedJpeg(file, maxWidth = SCHEDULE_IMG_MAX_WIDTH, quality = SCHEDULE_IMG_QUALITY) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -1918,7 +1922,7 @@
           });
         } else {
           vStatus.textContent = '사진 분석 중...';
-          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, 2400, 0.90);
+          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY);
           parsed = await callScriptParseSchedule({
             date: targetDate,
             mimeType: imagePayload.mimeType || 'image/jpeg',
