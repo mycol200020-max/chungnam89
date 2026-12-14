@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>회의실 · 전광방송 일정 관리</title>
-  <script src="[https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js)"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <style>
@@ -830,13 +830,13 @@
     <div class="url-box admin-only">
       <strong>Apps Script 웹앱 URL</strong>
       <div class="url-row">
-        <input id="webAppUrlInput" type="url" placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)" style="flex:1; min-width:220px;" />
+        <input id="webAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1; min-width:220px;" />
         <button id="saveUrlBtn" type="button" class="small primary">URL 저장</button>
         <button id="resetUrlBtn" type="button" class="small">기본값</button>
       </div>
       <div style="margin-top:10px;"><strong>디스코드 알림 채널 초대 링크</strong></div>
       <div class="url-row">
-        <input id="discordUrlInput" type="url" placeholder="[https://discord.gg/4gQ8XdRuD](https://discord.gg/4gQ8XdRuD)" style="flex:1; min-width:220px;" />
+        <input id="discordUrlInput" type="url" placeholder="https://discord.gg/4gQ8XdRuD" style="flex:1; min-width:220px;" />
         <button id="saveDiscordUrlBtn" type="button" class="small primary">링크 저장</button>
       </div>
     </div>
@@ -1003,9 +1003,9 @@
   </div>
 
   <script>
-    const DEFAULT_WEB_APP_URL = '[https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec](https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec)';
-    const APP_SHARE_URL = '[https://mycol200020-max.github.io/chungnam89/](https://mycol200020-max.github.io/chungnam89/)';
-    const DEFAULT_DISCORD_INVITE_URL = '[https://discord.gg/4gQ8XdRuD](https://discord.gg/4gQ8XdRuD)';
+    const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxrA3AU1IaOngwJR4nq6RXOrecipg-MH6zv2oEJFjhebfEZDNTHc8Iz60t2NSZV4FFV/exec';
+    const APP_SHARE_URL = 'https://mycol200020-max.github.io/chungnam89/';
+    const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/4gQ8XdRuD';
     const ADMIN_PIN = '1234';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
@@ -1937,7 +1937,7 @@
       const textEl = document.getElementById('qrUrlText');
       if (textEl) textEl.textContent = url;
       if (imgEl) {
-        imgEl.src = `[https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=$](https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=$){encodeURIComponent(url)}`;
+        imgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(url)}`;
       }
       document.getElementById('qrModal')?.classList.add('open');
     }
