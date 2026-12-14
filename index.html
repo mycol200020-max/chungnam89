@@ -1097,7 +1097,7 @@
     }
 
     function isCouncilRow(m) {
-      return String(m.room || '').includes('위원회');
+      return /위원회|의회|본\s*회의\s*장/.test(String(m.room || ''));
     }
 
     function isBriefingRoomRow(m) {
