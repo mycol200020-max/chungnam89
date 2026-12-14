@@ -1042,8 +1042,18 @@
     function normalizeRoomName(rawRoom) {
       let s = String(rawRoom || '').replace(/\s+/g, ' ').trim();
       if (!s) return '';
-      s = s.replace(/^(소회의실|대회의실|중회의실)\s+\1(?=\s|$)/, '$1');
-      s = s.replace(/^(소회의실|대회의실|중회의실)\s+(별관)\s+\1\s+\2(?=\s|$)/, '$1 $2');
+
+      if (/중회의실/.test(s)) return '중회의실 510호';
+      if (/대회의실/.test(s)) return '대회의실';
+      if (/정보화\s*교육장/.test(s)) return '정보화교육장';
+      if (/브리핑\s*룸/i.test(s)) return '브리핑룸';
+      if (/영상\s*회의실/.test(s)) return '영상회의실 409호';
+      if (/(?:6\s*층\s*)?재난\s*상황실/.test(s)) return '6층 재난상황실';
+      if (/상황실/.test(s)) return '상황실 502호';
+      if (/동시\s*통역실/.test(s)) return '동시통역실';
+
+      s = s.replace(/^(소회의실)\s+\1(?=\s|$)/, '$1');
+      s = s.replace(/^(소회의실)\s+(별관)\s+\1\s+\2(?=\s|$)/, '$1 $2');
       s = s.replace(/\b(\S+(?:\s+\S+)?)\s+\1\b/g, '$1');
       return s.trim();
     }
