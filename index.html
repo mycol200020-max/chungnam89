@@ -710,7 +710,6 @@
       margin-top: 6px;
     }
 
-    /* 모바일(768px 이하): 날짜(1) 숨김 + 조회·관리자 모드 모두 '유지보수업체'(6), '점검자'(7), '담당자'(10), '행정전화'(11) 숨김 + 칸 여백 축소 + 회의장소 열 왼쪽 고정(명암/채도 미세 차이로 구분) */
     @media (max-width: 768px) {
       .container {
         padding: 0 8px;
@@ -1126,6 +1125,7 @@
       if (!meeting) return;
       if (!window.confirm(`${meeting.room || '해당 회의실'}의 등록된 도면을 삭제할까요?`)) return;
       meeting.floorPlanUrl = '';
+      meeting.floorPlanCleared = true;
       markDirty(true);
       renderMeetings();
       setStatus(`${meeting.room || '회의실'} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
@@ -1165,6 +1165,7 @@
         }
 
         state.data.meetings[idx].floorPlanUrl = json.imageUrl;
+        state.data.meetings[idx].floorPlanCleared = false;
         markDirty(true);
         renderMeetings();
         setStatus('도면 업로드 완료 — [저장]을 눌러 시트에 반영하세요.', 'ok');
@@ -1790,7 +1791,8 @@
         phone: String(m.phone ?? '').trim(),
         attendees: String(m.attendees ?? '').trim(),
         equip: String(m.equip ?? '').trim(),
-        floorPlanUrl: String(m.floorPlanUrl ?? '').trim()
+        floorPlanUrl: String(m.floorPlanUrl ?? '').trim(),
+        floorPlanCleared: false
       }));
     }
 
@@ -2072,7 +2074,8 @@
           seq: String(state.data.meetings.length + 1),
           room: '', duration: '', time: '', vendor: '', inspector: '',
           title: '', dept: '', handler: '', phone: '', attendees: '', equip: '',
-          floorPlanUrl: ''
+          floorPlanUrl: '',
+          floorPlanCleared: false
         });
         markDirty(true);
         renderMeetings();
