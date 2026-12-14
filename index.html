@@ -1035,6 +1035,22 @@
       return mobileMediaQuery.matches;
     }
 
+    function normalizeRoomName(rawRoom) {
+      let s = String(rawRoom || '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      s = s.replace(/^(소회의실)\s+\1(?=\s|$)/, '$1');
+      s = s.replace(/^(대회의실)\s+\1(?=\s|$)/, '$1');
+      s = s.replace(/^(중회의실)\s+\1(?=\s|$)/, '$1');
+      s = s.replace(/\b(\S+(?:\s+\S+)?)\s+\1\b/g, '$1');
+      return s.trim();
+    }
+
+    function normalizeFloorPlanUrl(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s || s.toLowerCase() === 'undefined' || s.toLowerCase() === 'null') return '';
+      return s;
+    }
+
     function markDirty(dirty = true) {
       isDirtySchedule = dirty;
     }
@@ -1101,13 +1117,13 @@
     }
 
     function hasFloorPlan(m) {
-      const url = String((m && m.floorPlanUrl) || '').trim();
-      return Boolean(url) && url.toLowerCase() !== 'undefined' && url.toLowerCase() !== 'null';
+      if (m && m.floorPlanCleared) return false;
+      return Boolean(normalizeFloorPlanUrl(m && m.floorPlanUrl));
     }
 
     function openFloorPlanModal(m) {
-      const url = String((m && m.floorPlanUrl) || '').trim();
-      if (!url || url.toLowerCase() === 'undefined' || url.toLowerCase() === 'null') return;
+      const url = normalizeFloorPlanUrl(m && m.floorPlanUrl);
+      if (!url) return;
       window.open(url, '_blank', 'noopener,noreferrer');
     }
 
@@ -1123,12 +1139,17 @@
     function clearFloorPlan(idx) {
       const meeting = state.data.meetings[idx];
       if (!meeting) return;
-      if (!window.confirm(`${meeting.room || '해당 회의실'}의 등록된 도면을 삭제할까요?`)) return;
-      meeting.floorPlanUrl = '';
-      meeting.floorPlanCleared = true;
+      const roomLabel = normalizeRoomName(meeting.room) || '해당 회의실';
+      if (!window.confirm(`${roomLabel}의 등록된 도면을 삭제할까요?`)) return;
+      state.data.meetings[idx] = {
+        ...meeting,
+        room: roomLabel,
+        floorPlanUrl: '',
+        floorPlanCleared: true
+      };
       markDirty(true);
       renderMeetings();
-      setStatus(`${meeting.room || '회의실'} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
+      setStatus(`${roomLabel} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
     }
 
     async function handleFloorPlanFileSelected(e) {
@@ -1143,8 +1164,9 @@
       }
 
       const meeting = state.data.meetings[idx];
+      const roomLabel = normalizeRoomName(meeting.room) || '회의실';
       const targetDate = meeting.date || document.getElementById('dateInput')?.value || state.date || todayLocalStr();
-      setStatus(`${meeting.room || '회의실'} 도면 업로드 중...`);
+      setStatus(`${roomLabel} 도면 업로드 중...`);
 
       try {
         const compressed = await fileToCompressedJpeg(file, 1800, 0.85);
@@ -1154,7 +1176,7 @@
           body: JSON.stringify({
             action: 'uploadFloorPlan',
             date: targetDate,
-            room: meeting.room || '회의실',
+            room: roomLabel,
             mimeType: compressed.mimeType,
             imageBase64: compressed.base64
           })
@@ -1164,7 +1186,8 @@
           throw new Error(json.error || '도면 업로드 실패');
         }
 
-        state.data.meetings[idx].floorPlanUrl = json.imageUrl;
+        state.data.meetings[idx].room = roomLabel;
+        state.data.meetings[idx].floorPlanUrl = normalizeFloorPlanUrl(json.imageUrl);
         state.data.meetings[idx].floorPlanCleared = false;
         markDirty(true);
         renderMeetings();
@@ -1223,6 +1246,9 @@
       const mobile = isMobileView();
 
       state.data.meetings.forEach((m, idx) => {
+        const cleanRoom = normalizeRoomName(m.room);
+        if (m.room !== cleanRoom) m.room = cleanRoom;
+
         if (!state.isEditing && !matchesQuery(m)) return;
         renderedCount += 1;
         const tr = document.createElement('tr');
@@ -1240,8 +1266,8 @@
           const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
           const roomHtml = floorPlanFlag
-            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 새창 보기">${m.room || ''}${floorPlanBadge}</span>`
-            : `${m.room || ''}`;
+            ? `<span class="room-link" data-floorplan-idx="${idx}" title="클릭하여 배치도면 새창 보기">${cleanRoom}${floorPlanBadge}</span>`
+            : `${cleanRoom}`;
 
           tr.innerHTML = `
             <td class="col-date">${m.date || state.date}</td>
@@ -1276,10 +1302,18 @@
               const inp = document.createElement('input');
               inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
               inp.addEventListener('input', e => {
-                state.data.meetings[idx][f] = e.target.value;
+                const nextVal = f === 'room' ? normalizeRoomName(e.target.value) : e.target.value;
+                state.data.meetings[idx][f] = nextVal;
                 tr.className = getMeetingRowClass(state.data.meetings[idx]);
                 markDirty(true);
               });
+              if (f === 'room') {
+                inp.addEventListener('blur', e => {
+                  const cleaned = normalizeRoomName(e.target.value);
+                  e.target.value = cleaned;
+                  state.data.meetings[idx].room = cleaned;
+                });
+              }
               td.appendChild(inp);
             }
             tr.appendChild(td);
@@ -1546,7 +1580,13 @@
         if (json.ok === false) throw new Error(json.error || '조회 실패');
 
         const payload = json.data || json;
-        state.data.meetings = Array.isArray(payload.meetings) ? payload.meetings : [];
+        const rawMeetings = Array.isArray(payload.meetings) ? payload.meetings : [];
+        state.data.meetings = rawMeetings.map(m => ({
+          ...m,
+          room: normalizeRoomName(m.room),
+          floorPlanUrl: normalizeFloorPlanUrl(m.floorPlanUrl),
+          floorPlanCleared: false
+        }));
         state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
 
         markDirty(false);
@@ -1568,6 +1608,20 @@
       const targetDate = document.getElementById('dateInput').value || state.date || todayLocalStr();
       setStatus(`${targetDate} 저장 중...`);
 
+      const normalizedMeetings = state.data.meetings.map((m, i) => {
+        const cleared = Boolean(m.floorPlanCleared);
+        const cleanUrl = cleared ? '' : normalizeFloorPlanUrl(m.floorPlanUrl);
+        return {
+          ...m,
+          date: m.date || targetDate,
+          seq: String(m.seq ?? (i + 1)).trim(),
+          room: normalizeRoomName(m.room),
+          floorPlanUrl: cleanUrl,
+          floorplanUrl: cleanUrl,
+          floorPlanCleared: cleared
+        };
+      });
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
 
@@ -1581,7 +1635,7 @@
             pin: state.pin,
             date: targetDate,
             broadcasts: state.data.broadcasts,
-            meetings: state.data.meetings
+            meetings: normalizedMeetings
           })
         });
         clearTimeout(timer);
@@ -1780,7 +1834,7 @@
         id: `m_${i + 1}`,
         date: targetDate,
         seq: String(m.seq ?? (i + 1)).trim(),
-        room: String(m.room ?? '').trim(),
+        room: normalizeRoomName(m.room ?? ''),
         duration: String(m.duration ?? '').trim(),
         time: String(m.time ?? '').trim(),
         vendor: String(m.vendor ?? '').trim(),
@@ -1791,7 +1845,7 @@
         phone: String(m.phone ?? '').trim(),
         attendees: String(m.attendees ?? '').trim(),
         equip: String(m.equip ?? '').trim(),
-        floorPlanUrl: String(m.floorPlanUrl ?? '').trim(),
+        floorPlanUrl: normalizeFloorPlanUrl(m.floorPlanUrl ?? ''),
         floorPlanCleared: false
       }));
     }
@@ -2141,3 +2195,4 @@
   </script>
 </body>
 </html>
+```[cite: 8]
