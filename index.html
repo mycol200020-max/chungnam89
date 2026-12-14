@@ -1044,6 +1044,10 @@
       return s.trim();
     }
 
+    function normalizeEquipText(rawEquip) {
+      return String(rawEquip || '').replace(/벰/g, '빔').trim();
+    }
+
     function normalizeFloorPlanUrl(rawUrl) {
       const s = String(rawUrl || '').trim();
       if (!s || s.toLowerCase() === 'undefined' || s.toLowerCase() === 'null') return '';
@@ -1247,6 +1251,8 @@
       state.data.meetings.forEach((m, idx) => {
         const cleanRoom = normalizeRoomName(m.room);
         if (m.room !== cleanRoom) m.room = cleanRoom;
+        const cleanEquip = normalizeEquipText(m.equip);
+        if (m.equip !== cleanEquip) m.equip = cleanEquip;
 
         if (!state.isEditing && !matchesQuery(m)) return;
         renderedCount += 1;
@@ -1281,7 +1287,7 @@
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
             <td>${m.attendees || ''}</td>
-            <td>${m.equip || ''}</td>
+            <td>${cleanEquip}</td>
           `;
           if (floorPlanFlag) {
             tr.querySelector('[data-floorplan-idx]')?.addEventListener('click', () => openFloorPlanModal(m));
@@ -1301,7 +1307,9 @@
               const inp = document.createElement('input');
               inp.value = f === 'date' ? (m.date || state.date) : (m[f] || '');
               inp.addEventListener('input', e => {
-                const nextVal = f === 'room' ? normalizeRoomName(e.target.value) : e.target.value;
+                let nextVal = e.target.value;
+                if (f === 'room') nextVal = normalizeRoomName(nextVal);
+                else if (f === 'equip') nextVal = normalizeEquipText(nextVal);
                 state.data.meetings[idx][f] = nextVal;
                 tr.className = getMeetingRowClass(state.data.meetings[idx]);
                 markDirty(true);
@@ -1311,6 +1319,12 @@
                   const cleaned = normalizeRoomName(e.target.value);
                   e.target.value = cleaned;
                   state.data.meetings[idx].room = cleaned;
+                });
+              } else if (f === 'equip') {
+                inp.addEventListener('blur', e => {
+                  const cleaned = normalizeEquipText(e.target.value);
+                  e.target.value = cleaned;
+                  state.data.meetings[idx].equip = cleaned;
                 });
               }
               td.appendChild(inp);
@@ -1583,6 +1597,7 @@
         state.data.meetings = rawMeetings.map(m => ({
           ...m,
           room: normalizeRoomName(m.room),
+          equip: normalizeEquipText(m.equip),
           floorPlanUrl: normalizeFloorPlanUrl(m.floorPlanUrl),
           floorPlanCleared: false
         }));
@@ -1615,6 +1630,7 @@
           date: m.date || targetDate,
           seq: String(m.seq ?? (i + 1)).trim(),
           room: normalizeRoomName(m.room),
+          equip: normalizeEquipText(m.equip),
           floorPlanUrl: cleanUrl,
           floorplanUrl: cleanUrl,
           floorPlanCleared: cleared
@@ -1843,7 +1859,7 @@
         handler: String(m.handler ?? '').trim(),
         phone: String(m.phone ?? '').trim(),
         attendees: String(m.attendees ?? '').trim(),
-        equip: String(m.equip ?? '').trim(),
+        equip: normalizeEquipText(m.equip ?? ''),
         floorPlanUrl: normalizeFloorPlanUrl(m.floorPlanUrl ?? ''),
         floorPlanCleared: false
       }));
