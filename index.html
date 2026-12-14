@@ -1225,6 +1225,9 @@
         time = '';
       }
 
+      const floorPlanUrl = normalizeFloorPlanUrl(rawMeeting.floorPlanUrl ?? rawMeeting.floorplanUrl ?? '');
+      const prevFloorPlanUrl = normalizeFloorPlanUrl(rawMeeting.prevFloorPlanUrl ?? rawMeeting.previousFloorPlanUrl ?? '');
+
       return {
         ...rawMeeting,
         id: rawMeeting.id || `m_${index + 1}`,
@@ -1241,7 +1244,8 @@
         phone,
         attendees,
         equip,
-        floorPlanUrl: normalizeFloorPlanUrl(rawMeeting.floorPlanUrl ?? rawMeeting.floorplanUrl ?? ''),
+        floorPlanUrl,
+        prevFloorPlanUrl,
         floorPlanCleared: Boolean(rawMeeting.floorPlanCleared)
       };
     }
@@ -1336,15 +1340,17 @@
       if (!meeting) return;
       const roomLabel = normalizeRoomName(meeting.room) || '해당 회의실';
       if (!window.confirm(`${roomLabel}의 등록된 도면을 삭제할까요?`)) return;
+      const oldUrl = normalizeFloorPlanUrl(meeting.floorPlanUrl) || normalizeFloorPlanUrl(meeting.prevFloorPlanUrl);
       state.data.meetings[idx] = {
         ...meeting,
         room: roomLabel,
+        prevFloorPlanUrl: oldUrl,
         floorPlanUrl: '',
         floorPlanCleared: true
       };
       markDirty(true);
       renderMeetings();
-      setStatus(`${roomLabel} 도면 삭제됨 — [저장]을 눌러 시트에 반영하세요.`, 'ok');
+      setStatus(`${roomLabel} 도면 삭제됨 — [저장]을 눌러 시트와 드라이브에 반영하세요.`, 'ok');
     }
 
     async function handleFloorPlanFileSelected(e) {
@@ -1361,6 +1367,7 @@
       const meeting = state.data.meetings[idx];
       const roomLabel = normalizeRoomName(meeting.room) || '회의실';
       const targetDate = meeting.date || document.getElementById('dateInput')?.value || state.date || todayLocalStr();
+      const oldUrl = normalizeFloorPlanUrl(meeting.floorPlanUrl) || normalizeFloorPlanUrl(meeting.prevFloorPlanUrl);
       setStatus(`${roomLabel} 도면 업로드 중...`);
 
       try {
@@ -1370,8 +1377,10 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'uploadFloorPlan',
+            pin: state.pin,
             date: targetDate,
             room: roomLabel,
+            oldFloorPlanUrl: oldUrl,
             mimeType: compressed.mimeType,
             imageBase64: compressed.base64
           })
@@ -1382,11 +1391,12 @@
         }
 
         state.data.meetings[idx].room = roomLabel;
+        state.data.meetings[idx].prevFloorPlanUrl = '';
         state.data.meetings[idx].floorPlanUrl = normalizeFloorPlanUrl(json.imageUrl);
         state.data.meetings[idx].floorPlanCleared = false;
         markDirty(true);
         renderMeetings();
-        setStatus('도면 업로드 완료 — [저장]을 눌러 시트에 반영하세요.', 'ok');
+        setStatus('도면 업로드 완료(이전 도면은 휴지통 처리됨) — [저장]을 눌러 시트에 반영하세요.', 'ok');
       } catch (err) {
         setStatus(`도면 업로드 오류: ${err.message}`, 'err');
       } finally {
@@ -1826,12 +1836,14 @@
         const sanitized = sanitizeMeetingRow(m, targetDate, i);
         const cleared = Boolean(sanitized.floorPlanCleared);
         const cleanUrl = cleared ? '' : normalizeFloorPlanUrl(sanitized.floorPlanUrl);
+        const oldUrl = normalizeFloorPlanUrl(sanitized.prevFloorPlanUrl);
         return {
           ...sanitized,
           date: sanitized.date || targetDate,
           seq: String(sanitized.seq ?? (i + 1)).trim(),
           floorPlanUrl: cleanUrl,
           floorplanUrl: cleanUrl,
+          oldFloorPlanUrl: oldUrl,
           floorPlanCleared: cleared
         };
       });
@@ -2331,6 +2343,7 @@
           room: '', duration: '', time: '', vendor: '', inspector: '',
           title: '', dept: '', handler: '', phone: '', attendees: '', equip: '',
           floorPlanUrl: '',
+          prevFloorPlanUrl: '',
           floorPlanCleared: false
         });
         markDirty(true);
