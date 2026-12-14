@@ -1367,7 +1367,7 @@
       const meeting = state.data.meetings[idx];
       const roomLabel = normalizeRoomName(meeting.room) || '회의실';
       const targetDate = meeting.date || document.getElementById('dateInput')?.value || state.date || todayLocalStr();
-      const oldUrl = normalizeFloorPlanUrl(meeting.floorPlanUrl) || normalizeFloorPlanUrl(meeting.prevFloorPlanUrl);
+      const existingUrl = normalizeFloorPlanUrl(meeting.floorPlanUrl) || normalizeFloorPlanUrl(meeting.prevFloorPlanUrl);
       setStatus(`${roomLabel} 도면 업로드 중...`);
 
       try {
@@ -1380,7 +1380,6 @@
             pin: state.pin,
             date: targetDate,
             room: roomLabel,
-            oldFloorPlanUrl: oldUrl,
             mimeType: compressed.mimeType,
             imageBase64: compressed.base64
           })
@@ -1391,12 +1390,12 @@
         }
 
         state.data.meetings[idx].room = roomLabel;
-        state.data.meetings[idx].prevFloorPlanUrl = '';
+        state.data.meetings[idx].prevFloorPlanUrl = existingUrl;
         state.data.meetings[idx].floorPlanUrl = normalizeFloorPlanUrl(json.imageUrl);
         state.data.meetings[idx].floorPlanCleared = false;
         markDirty(true);
         renderMeetings();
-        setStatus('도면 업로드 완료(이전 도면은 휴지통 처리됨) — [저장]을 눌러 시트에 반영하세요.', 'ok');
+        setStatus('도면 업로드 완료 — [저장]을 눌러야 시트에 반영되고 이전 도면이 휴지통으로 갑니다.', 'ok');
       } catch (err) {
         setStatus(`도면 업로드 오류: ${err.message}`, 'err');
       } finally {
