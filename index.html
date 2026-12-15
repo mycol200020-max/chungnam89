@@ -1027,8 +1027,8 @@
     const ADMIN_PIN = '1234';
     const STORAGE_KEY_URL = 'GAS_WEB_APP_URL';
     const STORAGE_KEY_DISCORD_URL = 'DISCORD_BROADCAST_INVITE_URL';
-    const SCHEDULE_IMG_MAX_WIDTH = 3000;
-    const SCHEDULE_IMG_QUALITY = 0.92;
+    const SCHEDULE_IMG_MAX_WIDTH = 4096;
+    const SCHEDULE_IMG_QUALITY = 0.97;
     const FLOORPLAN_IMG_MAX_WIDTH = 2600;
     const FLOORPLAN_IMG_QUALITY = 0.90;
 
@@ -1076,6 +1076,16 @@
       s = s.replace(/^(소회의실)\s+(별관)\s+\1\s+\2(?=\s|$)/, '$1 $2');
       s = s.replace(/\b(\S+(?:\s+\S+)?)\s+\1\b/g, '$1');
       return s.trim();
+    }
+
+    function normalizeDeptName(rawDept) {
+      const s = String(rawDept || '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      return s
+        .replace(/사정\s*포함\s*담당관/g, 'AI정보화담당관')
+        .replace(/시정\s*정보\s*담당관/g, 'AI정보화담당관')
+        .replace(/\s+/g, ' ')
+        .trim();
     }
 
     function isRoomOrPlaceText(val, roomName = '') {
@@ -1204,7 +1214,7 @@
       let vendor = String(rawMeeting.vendor ?? '').trim();
       let inspector = String(rawMeeting.inspector ?? '').trim();
       let title = String(rawMeeting.title ?? '').trim();
-      let dept = String(rawMeeting.dept ?? '').trim();
+      let dept = normalizeDeptName(rawMeeting.dept ?? '');
       let handler = String(rawMeeting.handler ?? '').trim();
       let phone = String(rawMeeting.phone ?? '').trim();
       let attendees = String(rawMeeting.attendees ?? '').trim();
@@ -1394,7 +1404,7 @@
       setStatus(`${roomLabel} 도면 업로드 중...`);
 
       try {
-        const compressed = await fileToCompressedJpeg(file, FLOORPLAN_IMG_MAX_WIDTH, FLOORPLAN_IMG_QUALITY);
+        const compressed = await fileToCompressedJpeg(file, FLOORPLAN_IMG_MAX_WIDTH, FLOORPLAN_IMG_QUALITY, false);
         const res = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1480,6 +1490,8 @@
         if (m.room !== cleanRoom) m.room = cleanRoom;
         const cleanSeq = sanitizeSeqValue(m.seq, idx, cleanRoom);
         if (m.seq !== cleanSeq) m.seq = cleanSeq;
+        const cleanDept = normalizeDeptName(m.dept);
+        if (m.dept !== cleanDept) m.dept = cleanDept;
         const cleanEquip = normalizeEquipText(m.equip);
         if (m.equip !== cleanEquip) m.equip = cleanEquip;
 
@@ -1513,7 +1525,7 @@
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
             <td class="col-title">${m.title || ''}${vipBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
-            <td class="col-dept">${m.dept || ''}</td>
+            <td class="col-dept">${cleanDept}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
             <td>${m.attendees || ''}</td>
@@ -1546,6 +1558,7 @@
               inp.addEventListener('input', e => {
                 let nextVal = e.target.value;
                 if (f === 'room') nextVal = normalizeRoomName(nextVal);
+                else if (f === 'dept') nextVal = normalizeDeptName(nextVal);
                 else if (f === 'equip') nextVal = normalizeEquipText(nextVal);
                 state.data.meetings[idx][f] = nextVal;
                 tr.className = getMeetingRowClass(state.data.meetings[idx]);
@@ -1562,6 +1575,12 @@
                   const cleaned = normalizeRoomName(e.target.value);
                   e.target.value = cleaned;
                   state.data.meetings[idx].room = cleaned;
+                });
+              } else if (f === 'dept') {
+                inp.addEventListener('blur', e => {
+                  const cleaned = normalizeDeptName(e.target.value);
+                  e.target.value = cleaned;
+                  state.data.meetings[idx].dept = cleaned;
                 });
               } else if (f === 'equip') {
                 inp.addEventListener('blur', e => {
@@ -1639,6 +1658,9 @@
       const mobile = isMobileView();
 
       state.data.broadcasts.forEach((b, idx) => {
+        const cleanDept = normalizeDeptName(b.dept);
+        if (b.dept !== cleanDept) b.dept = cleanDept;
+
         if (!state.isEditing && !matchesQuery(b)) return;
         renderedCount += 1;
         const tr = document.createElement('tr');
@@ -1651,7 +1673,7 @@
             <td class="col-date">${b.date || state.date}</td>
             <td class="col-narrow">${b.seq || (idx + 1)}</td>
             <td>${b.time || ''}</td>
-            <td class="col-dept">${b.dept || ''}</td>
+            <td class="col-dept">${cleanDept}</td>
             <td class="col-bcast-title">${b.title || ''}${iptvBadge}</td>
             <td>${b.note || ''}</td>
           `;
@@ -1668,12 +1690,21 @@
               const inp = document.createElement('input');
               inp.value = f === 'date' ? (b.date || state.date) : (b[f] || '');
               inp.addEventListener('input', e => {
-                state.data.broadcasts[idx][f] = e.target.value;
+                let nextVal = e.target.value;
+                if (f === 'dept') nextVal = normalizeDeptName(nextVal);
+                state.data.broadcasts[idx][f] = nextVal;
                 if (f === 'title' || f === 'note' || f === 'dept') {
                   tr.classList.toggle('iptv-row', isIptvRow(state.data.broadcasts[idx]));
                 }
                 markDirty(true);
               });
+              if (f === 'dept') {
+                inp.addEventListener('blur', e => {
+                  const cleaned = normalizeDeptName(e.target.value);
+                  e.target.value = cleaned;
+                  state.data.broadcasts[idx].dept = cleaned;
+                });
+              }
               td.appendChild(inp);
             }
             tr.appendChild(td);
@@ -1846,7 +1877,13 @@
           ...m,
           floorPlanCleared: false
         }, targetDate, i));
-        state.data.broadcasts = Array.isArray(payload.broadcasts) ? payload.broadcasts : [];
+        state.data.broadcasts = (Array.isArray(payload.broadcasts) ? payload.broadcasts : []).map((b, i) => ({
+          ...b,
+          id: b.id || `b_${i + 1}`,
+          date: b.date || targetDate,
+          seq: String(b.seq ?? (i + 1)).trim(),
+          dept: normalizeDeptName(b.dept ?? '')
+        }));
 
         markDirty(false);
         renderAll();
@@ -1883,12 +1920,20 @@
           ...sanitized,
           date: sanitized.date || targetDate,
           seq: sanitizeSeqValue(sanitized.seq, i, sanitized.room),
+          dept: normalizeDeptName(sanitized.dept),
           floorPlanUrl: cleanUrl,
           floorplanUrl: cleanUrl,
           oldFloorPlanUrl: oldUrl,
           floorPlanCleared: cleared
         };
       });
+
+      const normalizedBroadcasts = state.data.broadcasts.map((b, i) => ({
+        ...b,
+        date: b.date || targetDate,
+        seq: String(b.seq ?? (i + 1)).trim(),
+        dept: normalizeDeptName(b.dept)
+      }));
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
@@ -1902,7 +1947,7 @@
             action: 'saveByDate',
             pin: state.pin,
             date: targetDate,
-            broadcasts: state.data.broadcasts,
+            broadcasts: normalizedBroadcasts,
             meetings: normalizedMeetings
           })
         });
@@ -1968,7 +2013,14 @@
       }
     }
 
-    function drawSourceToCompressedJpeg(sourceEl, srcW, srcH, maxWidth = SCHEDULE_IMG_MAX_WIDTH, quality = SCHEDULE_IMG_QUALITY) {
+    function drawSourceToCompressedJpeg(
+      sourceEl,
+      srcW,
+      srcH,
+      maxWidth = SCHEDULE_IMG_MAX_WIDTH,
+      quality = SCHEDULE_IMG_QUALITY,
+      enhanceText = true
+    ) {
       const canvas = document.getElementById('workCanvas');
       const scale = srcW > maxWidth ? maxWidth / srcW : 1;
       const w = Math.max(1, Math.round(srcW * scale));
@@ -1976,9 +2028,12 @@
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
+      ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
+      ctx.filter = enhanceText ? 'grayscale(100%) contrast(112%)' : 'none';
       ctx.drawImage(sourceEl, 0, 0, w, h);
+      ctx.restore();
       const dataUrl = canvas.toDataURL('image/jpeg', quality);
       return {
         mimeType: 'image/jpeg',
@@ -2030,19 +2085,24 @@
       if (fileInput) fileInput.value = '';
       updatePickedFileLabel();
 
-      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY);
+      const captured = drawSourceToCompressedJpeg(video, video.videoWidth, video.videoHeight, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY, true);
       setLiveCapturePreview(captured);
       stopCameraStream();
       if (vStatus) vStatus.textContent = '캡처 완료 — [파일 업로드]를 누르세요.';
     }
 
-    function fileToCompressedJpeg(file, maxWidth = SCHEDULE_IMG_MAX_WIDTH, quality = SCHEDULE_IMG_QUALITY) {
+    function fileToCompressedJpeg(
+      file,
+      maxWidth = SCHEDULE_IMG_MAX_WIDTH,
+      quality = SCHEDULE_IMG_QUALITY,
+      enhanceText = true
+    ) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
           const img = new Image();
           img.onload = () => {
-            resolve(drawSourceToCompressedJpeg(img, img.naturalWidth || img.width, img.naturalHeight || img.height, maxWidth, quality));
+            resolve(drawSourceToCompressedJpeg(img, img.naturalWidth || img.width, img.naturalHeight || img.height, maxWidth, quality, enhanceText));
           };
           img.onerror = reject;
           img.src = reader.result;
@@ -2096,7 +2156,7 @@
         date: targetDate,
         seq: String(b.seq ?? (i + 1)).trim(),
         time: String(b.time ?? '').trim(),
-        dept: String(b.dept ?? '').trim(),
+        dept: normalizeDeptName(b.dept ?? ''),
         title: String(b.title ?? '').trim(),
         note: String(b.note ?? '').trim()
       }));
@@ -2162,7 +2222,7 @@
           });
         } else {
           vStatus.textContent = '사진 분석 중...';
-          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY);
+          const imagePayload = state.liveCapture || await fileToCompressedJpeg(file, SCHEDULE_IMG_MAX_WIDTH, SCHEDULE_IMG_QUALITY, true);
           parsed = await callScriptParseSchedule({
             date: targetDate,
             mimeType: imagePayload.mimeType || 'image/jpeg',
