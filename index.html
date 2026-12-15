@@ -1109,35 +1109,45 @@
         .trim();
     }
 
-    function isDeptLikeToken_(str) {
-      const s = normalizeDeptName(str);
-      if (!s || s.length > 14) return false;
+    function isBroadcastDeptToken(val) {
+      const s = normalizeDeptName(val);
+      if (!s || s.length > 16) return false;
       return /^(?:[가-힣A-Za-z0-9·]+(?:담당관|국|과|실|관|본부|단|센터|소)|의회사무처|기획조정실)$/.test(s);
     }
 
-    function sanitizeBroadcastRow(rawBcast, targetDate, index) {
-      let seq = String(rawBcast.seq ?? (index + 1)).trim();
-      let time = String(rawBcast.time ?? '').trim();
-      let dept = normalizeDeptName(rawBcast.dept ?? '');
-      let title = String(rawBcast.title ?? '').replace(/\s+/g, ' ').trim();
-      let note = String(rawBcast.note ?? '').replace(/\s+/g, ' ').trim();
+    function collapseDuplicateLeadingAlert(val) {
+      const s = String(val ?? '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      return s.replace(/^(?:알림\s*){2,}/, '알림 ').trim();
+    }
+
+    function sanitizeBroadcastItemScript(rawItem, index = 0, fallbackDate = '') {
+      const item = rawItem && typeof rawItem === 'object' ? Object.assign({}, rawItem) : {};
+      const cleanStr = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+
+      const date = cleanStr(item.date) || String(fallbackDate || '');
+      const seq = cleanStr(item.seq) || String(index + 1);
+      const time = cleanStr(item.time);
+      let dept = collapseDuplicateLeadingAlert(normalizeDeptName(item.dept));
+      let title = collapseDuplicateLeadingAlert(cleanStr(item.title));
+      let note = cleanStr(item.note);
 
       if (!dept && title) {
-        const match = title.match(/^([가-힣A-Za-z0-9·]{2,14}?(?:담당관|국|과|실|관|본부|단|센터|소))\s+(.+)$/);
-        if (match && isDeptLikeToken_(match[1])) {
+        const match = title.match(/^([가-힣A-Za-z0-9·]{2,16}?(?:담당관|국|과|실|관|본부|단|센터|소))\s+(.+)$/);
+        if (match && isBroadcastDeptToken(match[1])) {
           dept = normalizeDeptName(match[1]);
-          title = match[2].trim();
-        } else if (isDeptLikeToken_(title) && note) {
+          title = collapseDuplicateLeadingAlert(match[2].trim());
+        } else if (isBroadcastDeptToken(title) && note) {
           dept = normalizeDeptName(title);
-          title = note;
+          title = collapseDuplicateLeadingAlert(note);
           note = '';
         }
       }
 
       return {
-        ...rawBcast,
-        id: rawBcast.id || `b_${index + 1}`,
-        date: rawBcast.date || targetDate || '',
+        ...item,
+        id: item.id || `b_${index + 1}`,
+        date,
         seq,
         time,
         dept,
@@ -1724,13 +1734,10 @@
       let renderedCount = 0;
       const mobile = isMobileView();
 
-      state.data.broadcasts.forEach((b, idx) => {
-        const cleaned = sanitizeBroadcastRow(b, state.date, idx);
-        b.seq = cleaned.seq;
-        b.time = cleaned.time;
-        b.dept = cleaned.dept;
-        b.title = cleaned.title;
-        b.note = cleaned.note;
+      state.data.broadcasts.forEach((rawB, idx) => {
+        const b = sanitizeBroadcastItemScript(rawB, idx, state.date);
+        state.data.broadcasts[idx] = b;
+        const cleanDept = b.dept;
 
         if (!state.isEditing && !matchesQuery(b)) return;
         renderedCount += 1;
@@ -1744,7 +1751,7 @@
             <td class="col-date">${b.date || state.date}</td>
             <td class="col-narrow">${b.seq || (idx + 1)}</td>
             <td>${b.time || ''}</td>
-            <td class="col-dept">${b.dept || ''}</td>
+            <td class="col-dept">${cleanDept}</td>
             <td class="col-bcast-title">${b.title || ''}${iptvBadge}</td>
             <td>${b.note || ''}</td>
           `;
@@ -1763,17 +1770,20 @@
               inp.addEventListener('input', e => {
                 let nextVal = e.target.value;
                 if (f === 'dept') nextVal = normalizeDeptName(nextVal);
+                else if (f === 'title') nextVal = collapseDuplicateLeadingAlert(nextVal);
                 state.data.broadcasts[idx][f] = nextVal;
                 if (f === 'title' || f === 'note' || f === 'dept') {
                   tr.classList.toggle('iptv-row', isIptvRow(state.data.broadcasts[idx]));
                 }
                 markDirty(true);
               });
-              if (f === 'dept' || f === 'title' || f === 'note') {
-                inp.addEventListener('blur', () => {
-                  const fixed = sanitizeBroadcastRow(state.data.broadcasts[idx], state.date, idx);
-                  state.data.broadcasts[idx] = fixed;
-                  renderBroadcasts();
+              if (f === 'dept' || f === 'title') {
+                inp.addEventListener('blur', e => {
+                  const cleaned = f === 'dept'
+                    ? normalizeDeptName(e.target.value)
+                    : collapseDuplicateLeadingAlert(e.target.value);
+                  e.target.value = cleaned;
+                  state.data.broadcasts[idx][f] = cleaned;
                 });
               }
               td.appendChild(inp);
@@ -1948,7 +1958,7 @@
           ...m,
           floorPlanCleared: false
         }, targetDate, i));
-        state.data.broadcasts = (Array.isArray(payload.broadcasts) ? payload.broadcasts : []).map((b, i) => sanitizeBroadcastRow(b, targetDate, i));
+        state.data.broadcasts = (Array.isArray(payload.broadcasts) ? payload.broadcasts : []).map((b, i) => sanitizeBroadcastItemScript(b, i, targetDate));
 
         markDirty(false);
         renderAll();
@@ -1993,7 +2003,7 @@
         };
       });
 
-      const normalizedBroadcasts = state.data.broadcasts.map((b, i) => sanitizeBroadcastRow(b, targetDate, i));
+      const normalizedBroadcasts = state.data.broadcasts.map((b, i) => sanitizeBroadcastItemScript(b, i, targetDate));
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
@@ -2211,11 +2221,7 @@
     }
 
     function applyParsedSchedule(parsed, targetDate) {
-      state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => sanitizeBroadcastRow({
-        ...b,
-        id: `b_${i + 1}`,
-        date: targetDate
-      }, targetDate, i));
+      state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => sanitizeBroadcastItemScript(b, i, targetDate));
 
       state.data.meetings = (parsed.meetings || []).map((m, i) => sanitizeMeetingRow({
         ...m,
