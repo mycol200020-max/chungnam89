@@ -28,6 +28,9 @@
       --briefing-bg: #fce7f3;
       --briefing-sticky-bg: #f6cce3;
       --briefing-border: #ec4899;
+      --videoconf-bg: #dbeafe;
+      --videoconf-sticky-bg: #bfdbfe;
+      --videoconf-border: #3b82f6;
       --nosound-bg: #e5e7eb;
       --nosound-sticky-bg: #d1d5db;
       --nosound-border: #9ca3af;
@@ -357,6 +360,21 @@
     .briefing-badge {
       display: inline-block;
       background: #db2777;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    tr.videoconf-row td {
+      background: var(--videoconf-bg) !important;
+      border-top-color: var(--videoconf-border) !important;
+      border-bottom-color: var(--videoconf-border) !important;
+    }
+    .videoconf-badge {
+      display: inline-block;
+      background: #2563eb;
       color: #ffffff;
       font-size: 11px;
       font-weight: 700;
@@ -777,6 +795,9 @@
       }
       #panelMeetings tr.briefing-row td.col-room {
         background: var(--briefing-sticky-bg) !important;
+      }
+      #panelMeetings tr.videoconf-row td.col-room {
+        background: var(--videoconf-sticky-bg) !important;
       }
       #panelMeetings tr.vip-row td.col-room {
         background: var(--vip-sticky-bg) !important;
@@ -1326,6 +1347,11 @@
       return text.includes('지사') || text.includes('부지사') || text.includes('실장') || text.includes('VIP');
     }
 
+    function isVideoConfRow(m) {
+      const room = normalizeRoomName(m.room || '');
+      return room === '6층 재난상황실' || room === '영상회의실 409호' || room === '동시통역실';
+    }
+
     function isCouncilRow(m) {
       return /위원회|의회|본\s*회의\s*장/.test(String(m.room || ''));
     }
@@ -1340,6 +1366,7 @@
 
     function getMeetingRowClass(m) {
       if (isVipRow(m)) return 'vip-row';
+      if (isVideoConfRow(m)) return 'videoconf-row';
       if (isBriefingRoomRow(m)) return 'briefing-row';
       if (isCouncilRow(m)) return 'council-row';
       if (isNoSoundRow(m)) return 'no-sound-row';
@@ -1499,9 +1526,10 @@
         renderedCount += 1;
         const tr = document.createElement('tr');
         const vip = isVipRow(m);
-        const briefing = !vip && isBriefingRoomRow(m);
-        const council = !vip && !briefing && isCouncilRow(m);
-        const noSound = !vip && !briefing && !council && isNoSoundRow(m);
+        const videoConf = !vip && isVideoConfRow(m);
+        const briefing = !vip && !videoConf && isBriefingRoomRow(m);
+        const council = !vip && !videoConf && !briefing && isCouncilRow(m);
+        const noSound = !vip && !videoConf && !briefing && !council && isNoSoundRow(m);
         tr.className = getMeetingRowClass(m);
         const shiftInfo = evaluateMeetingShift(m);
 
@@ -1509,6 +1537,7 @@
           const floorPlanFlag = hasFloorPlan(m);
           const floorPlanBadge = floorPlanFlag ? '<span class="floorplan-badge">도면있음</span>' : '';
           const vipBadge = vip ? '<span class="vip-badge">VIP</span>' : '';
+          const videoConfBadge = videoConf ? '<span class="videoconf-badge">영상회의</span>' : '';
           const briefingBadge = briefing ? '<span class="briefing-badge">브리핑룸</span>' : '';
           const councilBadge = council ? '<span class="council-badge">의회</span>' : '';
           const noSoundBadge = noSound ? '<span class="no-sound-badge">음향지원 없음</span>' : '';
@@ -1524,7 +1553,7 @@
             <td>${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
-            <td class="col-title">${m.title || ''}${vipBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
+            <td class="col-title">${m.title || ''}${vipBadge}${videoConfBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
             <td class="col-dept">${cleanDept}</td>
             <td>${m.handler || ''}</td>
             <td>${m.phone || ''}</td>
@@ -1575,6 +1604,7 @@
                   const cleaned = normalizeRoomName(e.target.value);
                   e.target.value = cleaned;
                   state.data.meetings[idx].room = cleaned;
+                  tr.className = getMeetingRowClass(state.data.meetings[idx]);
                 });
               } else if (f === 'dept') {
                 inp.addEventListener('blur', e => {
