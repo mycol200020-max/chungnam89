@@ -206,7 +206,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 920px;
+      min-width: 820px;
       font-size: 13px;
     }
     th, td {
@@ -856,14 +856,10 @@
       }
       #panelMeetings th:nth-child(1),
       #panelMeetings td:nth-child(1),
-      #panelMeetings th:nth-child(6),
-      #panelMeetings td:nth-child(6),
-      #panelMeetings th:nth-child(7),
-      #panelMeetings td:nth-child(7),
-      #panelMeetings th:nth-child(10),
-      #panelMeetings td:nth-child(10),
-      #panelMeetings th:nth-child(11),
-      #panelMeetings td:nth-child(11),
+      #panelMeetings th:nth-child(8),
+      #panelMeetings td:nth-child(8),
+      #panelMeetings th:nth-child(9),
+      #panelMeetings td:nth-child(9),
       #panelBroadcasts th:nth-child(1),
       #panelBroadcasts td:nth-child(1) {
         display: none;
@@ -962,8 +958,6 @@
               <th class="col-room">회의장소</th>
               <th class="col-duration">회의시간</th>
               <th class="col-start-time">시작시각</th>
-              <th>유지보수업체</th>
-              <th>점검자</th>
               <th class="col-title">회의제목</th>
               <th class="col-dept">주관부서</th>
               <th>담당자</th>
@@ -1623,8 +1617,6 @@
             <td class="col-room">${roomHtml}</td>
             <td class="col-duration">${m.duration || ''}</td>
             <td class="col-start-time">${m.time || ''}</td>
-            <td>${m.vendor || ''}</td>
-            <td>${m.inspector || ''}</td>
             <td class="col-title">${m.title || ''}${vipBadge}${videoConfBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
             <td class="col-dept">${cleanDept}</td>
             <td>${m.handler || ''}</td>
@@ -1636,8 +1628,8 @@
             tr.querySelector('[data-floorplan-idx]')?.addEventListener('click', () => openFloorPlanModal(m));
           }
         } else {
-          const fields = ['date', 'seq', 'room', 'duration', 'time', 'vendor', 'inspector', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
-          const hiddenInMobile = new Set(['date', 'vendor', 'inspector', 'handler', 'phone']);
+          const fields = ['date', 'seq', 'room', 'duration', 'time', 'title', 'dept', 'handler', 'phone', 'attendees', 'equip'];
+          const hiddenInMobile = new Set(['date', 'handler', 'phone']);
           fields.forEach(f => {
             const td = document.createElement('td');
             if (f === 'date') td.className = 'col-date';
@@ -1748,7 +1740,7 @@
       if (!state.isEditing && state.query && state.data.meetings.length > 0 && renderedCount === 0) {
         const emptyTr = document.createElement('tr');
         emptyTr.className = 'empty-row';
-        emptyTr.innerHTML = `<td colspan="13">"${state.query}" 검색 결과가 없습니다.</td>`;
+        emptyTr.innerHTML = `<td colspan="11">"${state.query}" 검색 결과가 없습니다.</td>`;
         tbody.appendChild(emptyTr);
       }
     }
