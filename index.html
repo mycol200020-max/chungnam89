@@ -1099,6 +1099,31 @@
       return mobileMediaQuery.matches;
     }
 
+    function parseSeqSortKey(rawSeq, fallbackIdx = 0) {
+      const s = String(rawSeq ?? '').trim();
+      const circledMatch = s.match(/^[①-⑳]$/);
+      if (circledMatch) {
+        return { rank: 0, num: circledMatch[0].charCodeAt(0) - 9311, fallback: fallbackIdx };
+      }
+      const numMatch = s.match(/^(\d+)/);
+      if (numMatch) {
+        return { rank: 0, num: Number(numMatch[1]), fallback: fallbackIdx };
+      }
+      return { rank: 1, num: Number.MAX_SAFE_INTEGER, fallback: fallbackIdx };
+    }
+
+    function sortMeetingsBySeq(list) {
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((item, idx) => ({ item, idx, key: parseSeqSortKey(item?.seq, idx) }))
+        .sort((a, b) => {
+          if (a.key.rank !== b.key.rank) return a.key.rank - b.key.rank;
+          if (a.key.num !== b.key.num) return a.key.num - b.key.num;
+          return a.key.fallback - b.key.fallback;
+        })
+        .map(entry => entry.item);
+    }
+
     function normalizeRoomName(rawRoom) {
       let s = String(rawRoom || '').replace(/\s+/g, ' ').trim();
       if (!s) return '';
@@ -1660,9 +1685,11 @@
               });
               if (f === 'seq') {
                 inp.addEventListener('blur', e => {
-                  const cleaned = sanitizeSeqValue(e.target.value, idx, state.data.meetings[idx].room);
-                  e.target.value = cleaned;
-                  state.data.meetings[idx].seq = cleaned;
+                  const currentItem = state.data.meetings[idx];
+                  const cleaned = sanitizeSeqValue(e.target.value, idx, currentItem?.room);
+                  currentItem.seq = cleaned;
+                  state.data.meetings = sortMeetingsBySeq(state.data.meetings);
+                  renderMeetings();
                 });
               } else if (f === 'room') {
                 inp.addEventListener('blur', e => {
@@ -1972,10 +1999,10 @@
 
         const payload = json.data || json;
         const rawMeetings = Array.isArray(payload.meetings) ? payload.meetings : [];
-        state.data.meetings = rawMeetings.map((m, i) => sanitizeMeetingRow({
+        state.data.meetings = sortMeetingsBySeq(rawMeetings.map((m, i) => sanitizeMeetingRow({
           ...m,
           floorPlanCleared: false
-        }, targetDate, i));
+        }, targetDate, i)));
         state.data.broadcasts = (Array.isArray(payload.broadcasts) ? payload.broadcasts : []).map((b, i) => sanitizeBroadcastItemScript(b, i, targetDate));
 
         markDirty(false);
@@ -2004,7 +2031,10 @@
       if (saveBtn) saveBtn.disabled = true;
       setStatus(`${targetDate} 저장 중...`);
 
-      const normalizedMeetings = state.data.meetings.map((m, i) => {
+      const sortedMeetings = sortMeetingsBySeq(state.data.meetings);
+      state.data.meetings = sortedMeetings;
+
+      const normalizedMeetings = sortedMeetings.map((m, i) => {
         const sanitized = sanitizeMeetingRow(m, targetDate, i);
         const cleared = Boolean(sanitized.floorPlanCleared);
         const cleanUrl = cleared ? '' : normalizeFloorPlanUrl(sanitized.floorPlanUrl);
@@ -2241,12 +2271,12 @@
     function applyParsedSchedule(parsed, targetDate) {
       state.data.broadcasts = (parsed.broadcasts || []).map((b, i) => sanitizeBroadcastItemScript(b, i, targetDate));
 
-      state.data.meetings = (parsed.meetings || []).map((m, i) => sanitizeMeetingRow({
+      state.data.meetings = sortMeetingsBySeq((parsed.meetings || []).map((m, i) => sanitizeMeetingRow({
         ...m,
         id: `m_${i + 1}`,
         date: targetDate,
         floorPlanCleared: false
-      }, targetDate, i));
+      }, targetDate, i)));
     }
 
     async function callScriptParseSchedule(payload) {
@@ -2521,10 +2551,14 @@
       });
 
       document.getElementById('addMeetingBtn')?.addEventListener('click', () => {
+        const maxNum = state.data.meetings.reduce((acc, row) => {
+          const k = parseSeqSortKey(row?.seq, 0);
+          return k.rank === 0 && Number.isFinite(k.num) ? Math.max(acc, k.num) : acc;
+        }, 0);
         state.data.meetings.push({
           id: `m_${Date.now()}`,
           date: state.date || todayLocalStr(),
-          seq: String(state.data.meetings.length + 1),
+          seq: String(maxNum + 1),
           room: '', duration: '', time: '', vendor: '', inspector: '',
           title: '', dept: '', handler: '', phone: '', attendees: '', equip: '',
           floorPlanUrl: '',
