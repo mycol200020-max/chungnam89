@@ -245,6 +245,21 @@
       min-width: 96px;
       white-space: nowrap;
     }
+    .col-start-time {
+      min-width: 78px;
+      white-space: nowrap;
+      font-weight: 800;
+      font-size: 13.5px;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+    td.col-start-time input {
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #0f172a;
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
     .col-title {
       min-width: 220px;
       width: 24%;
@@ -411,6 +426,9 @@
     }
     td.col-duration input {
       min-width: 96px;
+    }
+    td.col-start-time input {
+      min-width: 68px;
     }
     td.col-title input, td.col-bcast-title input {
       min-width: 200px;
@@ -805,6 +823,10 @@
       .col-duration {
         min-width: 68px;
       }
+      .col-start-time {
+        min-width: 58px;
+        font-size: 12.5px;
+      }
       .col-title {
         min-width: 140px;
         width: auto;
@@ -825,6 +847,9 @@
       }
       td.col-duration input {
         min-width: 66px;
+      }
+      td.col-start-time input {
+        min-width: 52px;
       }
       td.col-title input, td.col-bcast-title input {
         min-width: 120px;
@@ -936,7 +961,7 @@
               <th class="col-narrow">연번</th>
               <th class="col-room">회의장소</th>
               <th class="col-duration">회의시간</th>
-              <th>시작시각</th>
+              <th class="col-start-time">시작시각</th>
               <th>유지보수업체</th>
               <th>점검자</th>
               <th class="col-title">회의제목</th>
@@ -1597,7 +1622,7 @@
             <td class="col-narrow">${cleanSeq}</td>
             <td class="col-room">${roomHtml}</td>
             <td class="col-duration">${m.duration || ''}</td>
-            <td>${m.time || ''}</td>
+            <td class="col-start-time">${m.time || ''}</td>
             <td>${m.vendor || ''}</td>
             <td>${m.inspector || ''}</td>
             <td class="col-title">${m.title || ''}${vipBadge}${videoConfBadge}${briefingBadge}${councilBadge}${noSoundBadge}</td>
@@ -1619,6 +1644,7 @@
             if (f === 'seq') td.className = 'col-narrow';
             if (f === 'room') td.className = 'col-room';
             if (f === 'duration') td.className = 'col-duration';
+            if (f === 'time') td.className = 'col-start-time';
             if (f === 'title') td.className = 'col-title';
             if (f === 'dept') td.className = 'col-dept';
             if (shiftInfo.warnings[f]) {
