@@ -1234,6 +1234,12 @@
       return /^(?:[1-9]|[1-9][0-9]|1[0-9]{2}|200)$/.test(s);
     }
 
+    function isAttendeeNoteOrRoleValue(val) {
+      const s = String(val ?? '').replace(/\s+/g, ' ').trim();
+      if (!s) return false;
+      return isAttendeeCountValue(s) || /(?:도지사|부지사|행정부지사|정무부지사|기조실장|실장|국장|과장|위원장|VIP)/.test(s);
+    }
+
     function isExtensionPhoneValue(val) {
       const s = String(val ?? '').trim();
       return /^\d{4}$/.test(s);
@@ -1299,8 +1305,8 @@
         warnings.phone = '행정전화 형식(4자리 내선 등) 확인 필요';
         reasons.push('행정전화');
       }
-      if (attendees && !isAttendeeCountValue(attendees)) {
-        warnings.attendees = '참석인원(1~200 정수 권장) 확인 필요';
+      if (attendees && !isAttendeeNoteOrRoleValue(attendees) && (isTimeRangeValue(attendees) || isDateValue(attendees) || isRoomLikeValue(attendees))) {
+        warnings.attendees = '참석인원/참석자 형식 확인 필요';
         reasons.push('참석인원');
       }
       if (equip && (isAttendeeCountValue(equip) || isExtensionPhoneValue(equip) || isTimeRangeValue(equip) || isDateValue(equip) || isRoomLikeValue(equip))) {
@@ -1329,7 +1335,7 @@
       let dept = normalizeDeptName(rawMeeting.dept ?? '');
       let handler = String(rawMeeting.handler ?? '').trim();
       let phone = String(rawMeeting.phone ?? '').trim();
-      let attendees = String(rawMeeting.attendees ?? '').trim();
+      let attendees = String(rawMeeting.attendees ?? '').replace(/\s+/g, ' ').trim();
       let equip = normalizeEquipText(rawMeeting.equip ?? '');
 
       if (isTimeRangeValue(attendees) || isDateValue(attendees) || isRoomLikeValue(attendees)) {
@@ -1344,7 +1350,7 @@
         attendees = '';
       }
 
-      if (isAttendeeCountValue(equip) && !isAttendeeCountValue(attendees)) {
+      if (isAttendeeCountValue(equip) && !attendees) {
         attendees = equip;
         equip = '';
       }
@@ -1354,13 +1360,6 @@
           phone = equip;
         }
         equip = '';
-      }
-
-      if (attendees && !isAttendeeCountValue(attendees)) {
-        if (isExtensionPhoneValue(attendees) && !isAnyPhoneValue(phone)) {
-          phone = attendees;
-        }
-        attendees = '';
       }
 
       if (!duration && time && time.includes('-')) {
