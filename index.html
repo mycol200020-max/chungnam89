@@ -245,18 +245,26 @@
       min-width: 96px;
       white-space: nowrap;
     }
-    .col-start-time {
+    th.col-start-time {
+      min-width: 78px;
+      white-space: nowrap;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+      background: #f1f5f9;
+    }
+    td.col-start-time {
       min-width: 78px;
       white-space: nowrap;
       font-weight: 800;
       font-size: 13.5px;
-      color: #0f172a;
+      color: #dc2626;
       background: #f8fafc;
     }
     td.col-start-time input {
       font-weight: 800;
       font-size: 12.5px;
-      color: #0f172a;
+      color: #dc2626;
       background: #f8fafc;
       border-color: #94a3b8;
     }
@@ -823,9 +831,16 @@
       .col-duration {
         min-width: 68px;
       }
-      .col-start-time {
+      th.col-start-time {
+        min-width: 58px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      td.col-start-time {
         min-width: 58px;
         font-size: 12.5px;
+        color: #dc2626;
       }
       .col-title {
         min-width: 140px;
@@ -1155,8 +1170,19 @@
 
     function isBroadcastDeptToken(val) {
       const s = normalizeDeptName(val);
-      if (!s || s.length > 16) return false;
-      return /^(?:[가-힣A-Za-z0-9·]+(?:담당관|국|과|실|관|본부|단|센터|소)|의회사무처|기획조정실)$/.test(s);
+      if (!s || s.length > 16 || /\s/.test(s)) return false;
+      return /^[가-힣A-Za-z0-9·]{2,14}(?:관|실|국|과|조합)$/.test(s);
+    }
+
+    function looksLikeBroadcastBody(val) {
+      const s = String(val ?? '').replace(/\s+/g, ' ').trim();
+      if (!s) return false;
+      if (isBroadcastDeptToken(s)) return false;
+      return (
+        s.length >= 10 ||
+        /\s/.test(s) ||
+        /(?:안내|알림|실시|훈련|점검|행사|개최|예정|협조|참석|방송|송출|중계|입니다|바랍니다|합니다)/.test(s)
+      );
     }
 
     function collapseDuplicateLeadingAlert(val) {
@@ -1170,17 +1196,62 @@
       const cleanStr = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 
       const date = cleanStr(item.date) || String(fallbackDate || '');
-      const seq = cleanStr(item.seq) || String(index + 1);
+      const rawSeq = cleanStr(item.seq);
+      const seq = (/^\d{1,3}$/.test(rawSeq) || /^[①-⑳]$/.test(rawSeq)) ? rawSeq : String(index + 1);
       const time = cleanStr(item.time);
+
       let dept = collapseDuplicateLeadingAlert(normalizeDeptName(item.dept));
       let title = collapseDuplicateLeadingAlert(cleanStr(item.title));
       let note = cleanStr(item.note);
 
+      if (note && !/^(?:알림\s*\d|다중시각|IPTV|IP\s*티비)/i.test(note)) {
+        if (!title) {
+          title = collapseDuplicateLeadingAlert(note);
+        } else if (!title.includes(note)) {
+          title = collapseDuplicateLeadingAlert(`${title} ${note}`);
+        }
+        note = '';
+      }
+
+      if (looksLikeBroadcastBody(dept) && isBroadcastDeptToken(title)) {
+        const tmp = dept;
+        dept = normalizeDeptName(title);
+        title = collapseDuplicateLeadingAlert(tmp);
+      }
+
+      if (dept && !isBroadcastDeptToken(dept)) {
+        const prefixMatch = dept.match(/^([가-힣A-Za-z0-9·]{2,14}(?:관|실|국|과|조합))\s+(.+)$/);
+        if (prefixMatch && isBroadcastDeptToken(prefixMatch[1])) {
+          dept = normalizeDeptName(prefixMatch[1]);
+          const restBody = collapseDuplicateLeadingAlert(prefixMatch[2]);
+          title = title ? collapseDuplicateLeadingAlert(`${restBody} ${title}`) : restBody;
+        } else if (looksLikeBroadcastBody(dept)) {
+          title = title ? collapseDuplicateLeadingAlert(`${dept} ${title}`) : dept;
+          dept = '';
+        }
+      }
+
       if (!dept && title) {
-        const match = title.match(/^([가-힣A-Za-z0-9·]{2,16}?(?:담당관|국|과|실|관|본부|단|센터|소))\s+(.+)$/);
-        if (match && isBroadcastDeptToken(match[1])) {
-          dept = normalizeDeptName(match[1]);
-          title = collapseDuplicateLeadingAlert(match[2].trim());
+        const bracketMatch = title.match(/^[\[(]([가-힣A-Za-z0-9·]{2,14}(?:관|실|국|과|조합))[\])]\s*(.+)$/);
+        if (bracketMatch && isBroadcastDeptToken(bracketMatch[1])) {
+          dept = normalizeDeptName(bracketMatch[1]);
+          title = collapseDuplicateLeadingAlert(bracketMatch[2]);
+        }
+      }
+
+      if (!dept && title) {
+        const colonMatch = title.match(/^([가-힣A-Za-z0-9·]{2,14}(?:관|실|국|과|조합))\s*[:：]\s*(.+)$/);
+        if (colonMatch && isBroadcastDeptToken(colonMatch[1])) {
+          dept = normalizeDeptName(colonMatch[1]);
+          title = collapseDuplicateLeadingAlert(colonMatch[2]);
+        }
+      }
+
+      if (!dept && title) {
+        const spaceMatch = title.match(/^([가-힣A-Za-z0-9·]{2,14}(?:관|실|국|과|조합))\s+(.+)$/);
+        if (spaceMatch && isBroadcastDeptToken(spaceMatch[1])) {
+          dept = normalizeDeptName(spaceMatch[1]);
+          title = collapseDuplicateLeadingAlert(spaceMatch[2]);
         } else if (isBroadcastDeptToken(title) && note) {
           dept = normalizeDeptName(title);
           title = collapseDuplicateLeadingAlert(note);
